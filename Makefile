@@ -3,7 +3,7 @@
 #   make test-alu             run one unit test
 #   make test DATA_BITS=16    run with a different data width
 #   make clean
-UNITS := alu registers
+UNITS := alu decoder pc registers
 
 # Extra parameters per unit test (so tests cover more than the defaults)
 PARAMS_registers := THREAD_ID=2

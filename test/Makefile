@@ -1,6 +1,7 @@
 # cocotb + Icarus Verilog runner for unit tests.
 #   make -C test DUT=alu                 # run test/test_alu.py against rtl/alu.sv
 #   make -C test DUT=alu DATA_BITS=16    # same test, different width
+#   make -C test DUT=registers PARAMS="THREAD_ID=2"
 SIM          ?= icarus
 TOPLEVEL_LANG = verilog
 DUT          ?= alu
@@ -14,6 +15,7 @@ COCOTB_TEST_MODULES = test_$(DUT)
 SIM_BUILD           = sim_build/$(DUT)
 
 COMPILE_ARGS += -g2012
+COMPILE_ARGS += $(foreach p,$(PARAMS),-P$(DUT).$(p))
 ifdef DATA_BITS
 COMPILE_ARGS += -P$(DUT).DATA_BITS=$(DATA_BITS)
 endif

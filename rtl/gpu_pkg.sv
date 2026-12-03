@@ -29,6 +29,13 @@ package gpu_pkg;
     ALU_DIV = 2'b11
   } alu_op_t;
 
+  // Where a register write gets its value (UPDATE stage)
+  typedef enum logic [1:0] {
+    REG_SRC_ALU   = 2'b00,  // ADD, SUB, MUL, DIV
+    REG_SRC_LSU   = 2'b01,  // LDR
+    REG_SRC_CONST = 2'b10   // CONST: the instruction's immediate
+  } reg_src_t;
+
   // NZP bit positions inside the CMP result (matches BRnzp's
   // instruction[11:9] = n,z,p so the PC can AND them directly).
   localparam int NZP_N = 2;  // rs <  rt

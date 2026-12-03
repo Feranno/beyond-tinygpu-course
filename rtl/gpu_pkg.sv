@@ -36,6 +36,15 @@ package gpu_pkg;
     REG_SRC_CONST = 2'b10   // CONST: the instruction's immediate
   } reg_src_t;
 
+  // LSU progress. The scheduler stays in WAIT while any LSU in the
+  // block is REQUESTING or WAITING.
+  typedef enum logic [1:0] {
+    LSU_IDLE       = 2'b00,  // nothing to do
+    LSU_REQUESTING = 2'b01,  // about to raise mem_*_valid
+    LSU_WAITING    = 2'b10,  // valid is high, waiting for mem_*_ready
+    LSU_DONE       = 2'b11   // finished; back to IDLE in UPDATE
+  } lsu_state_t;
+
   // NZP bit positions inside the CMP result (matches BRnzp's
   // instruction[11:9] = n,z,p so the PC can AND them directly).
   localparam int NZP_N = 2;  // rs <  rt

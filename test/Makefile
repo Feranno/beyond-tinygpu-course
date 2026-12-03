@@ -1,0 +1,21 @@
+# cocotb + Icarus Verilog runner for unit tests.
+#   make -C test DUT=alu                 # run test/test_alu.py against rtl/alu.sv
+#   make -C test DUT=alu DATA_BITS=16    # same test, different width
+SIM          ?= icarus
+TOPLEVEL_LANG = verilog
+DUT          ?= alu
+
+RTL_DIR := $(abspath ../rtl)
+# Package first, then every other module (later modules instantiate earlier ones).
+VERILOG_SOURCES = $(RTL_DIR)/gpu_pkg.sv $(filter-out $(RTL_DIR)/gpu_pkg.sv,$(wildcard $(RTL_DIR)/*.sv))
+
+COCOTB_TOPLEVEL     = $(DUT)
+COCOTB_TEST_MODULES = test_$(DUT)
+SIM_BUILD           = sim_build/$(DUT)
+
+COMPILE_ARGS += -g2012
+ifdef DATA_BITS
+COMPILE_ARGS += -P$(DUT).DATA_BITS=$(DATA_BITS)
+endif
+
+include $(shell cocotb-config --makefiles)/Makefile.sim

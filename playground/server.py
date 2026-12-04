@@ -98,7 +98,9 @@ def discover_units():
             "kind": "rtl",
             "sv": rel,
             "test": str(test.relative_to(ROOT)),
-            "guide": str(md.relative_to(ROOT)) if md else None,
+            "guide": (str(md.relative_to(ROOT)) if md else
+                      (f"docs/modules/{sv.stem}.md"
+                       if (ROOT / "docs" / "modules" / f"{sv.stem}.md").exists() else None)),
             "anchor": None,
             "params": params.get(sv.stem, ""),
         })

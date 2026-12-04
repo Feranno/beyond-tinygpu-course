@@ -1,4 +1,4 @@
-// ALU: one per thread.
+// ALU: one per thread.            Reading guide: docs/modules/alu.md
 //
 // Every thread in a block has its own ALU, and they all receive the
 // same control signals from the shared decoder. That's what makes the
@@ -11,10 +11,10 @@
 module alu
   import gpu_pkg::*;
 #(
-  parameter int DATA_BITS = 8
+  parameter int DATA_BITS = 8      // width of the numbers, in bits
 ) (
-  input  logic                 clk,
-  input  logic                 reset,
+  input  logic                 clk,         // clock
+  input  logic                 reset,       // 1 = clear the result to 0
   input  logic                 enable,      // thread is active in this block
   input  logic                 execute,     // core is in the EXECUTE stage
 
@@ -23,10 +23,10 @@ module alu
   input  logic                 alu_cmp,     // 1 = CMP: output NZP flags instead
 
   // From this thread's register file
-  input  logic [DATA_BITS-1:0] rs,
-  input  logic [DATA_BITS-1:0] rt,
+  input  logic [DATA_BITS-1:0] rs,          // first number (value of register rs_addr)
+  input  logic [DATA_BITS-1:0] rt,          // second number (value of register rt_addr)
 
-  output logic [DATA_BITS-1:0] alu_out
+  output logic [DATA_BITS-1:0] alu_out      // stored result (or NZP flags after CMP)
 );
 
   logic [DATA_BITS-1:0] arith;

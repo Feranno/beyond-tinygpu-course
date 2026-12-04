@@ -45,6 +45,26 @@ package gpu_pkg;
     LSU_DONE       = 2'b11   // finished; back to IDLE in UPDATE
   } lsu_state_t;
 
+  // Fetcher progress. The scheduler stays in FETCH until FETCHED.
+  typedef enum logic [1:0] {
+    FETCH_IDLE     = 2'b00,  // nothing to do
+    FETCH_FETCHING = 2'b01,  // read request sent to program memory
+    FETCH_FETCHED  = 2'b10   // instruction is ready for the decoder
+  } fetcher_state_t;
+
+  // The core's pipeline stage, set by the scheduler. Each stage lasts at
+  // least one clock; FETCH and WAIT can last longer (waiting on memory).
+  typedef enum logic [2:0] {
+    CORE_IDLE    = 3'b000,  // waiting for start
+    CORE_FETCH   = 3'b001,  // get the instruction from program memory
+    CORE_DECODE  = 3'b010,  // turn it into control signals
+    CORE_REQUEST = 3'b011,  // read registers, start memory accesses
+    CORE_WAIT    = 3'b100,  // wait until every LSU is done
+    CORE_EXECUTE = 3'b101,  // ALUs calculate, PCs work out next_pc
+    CORE_UPDATE  = 3'b110,  // write registers, move to the next instruction
+    CORE_DONE    = 3'b111   // every thread hit RET
+  } core_state_t;
+
   // NZP bit positions inside the CMP result (matches BRnzp's
   // instruction[11:9] = n,z,p so the PC can AND them directly).
   localparam int NZP_N = 2;  // rs <  rt

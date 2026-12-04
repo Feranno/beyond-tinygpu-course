@@ -153,9 +153,15 @@ def compile_sources(unit, override_path=None):
     if unit["kind"] == "lesson":
         files = [target]
     else:
+        # Same list as test/Makefile: package, the module's DEPS_, the module.
         rtl = ROOT / "rtl"
-        pkg = rtl / "gpu_pkg.sv"
-        files = [pkg] + [f for f in sorted(rtl.glob("*.sv")) if f != pkg]
+        deps = []
+        mk = ROOT / "test" / "Makefile"
+        if mk.exists():
+            m = re.search(rf"^DEPS_{re.escape(target.stem)}\s*:=\s*(.*)$", mk.read_text(), re.M)
+            if m:
+                deps = m.group(1).split()
+        files = [rtl / "gpu_pkg.sv"] + [rtl / f"{d}.sv" for d in deps] + [target]
     if override_path:
         files = [override_path if f == target else f for f in files]
     return files

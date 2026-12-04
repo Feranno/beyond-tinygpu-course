@@ -8,8 +8,15 @@ TOPLEVEL_LANG = verilog
 DUT          ?= alu
 
 RTL_DIR := $(abspath ../rtl)
-# Package first, then every other module (later modules instantiate earlier ones).
-VERILOG_SOURCES = $(RTL_DIR)/gpu_pkg.sv $(filter-out $(RTL_DIR)/gpu_pkg.sv,$(wildcard $(RTL_DIR)/*.sv))
+
+# Each test compiles only the module under test plus the modules it places
+# inside itself, so a half-finished exercise can't break other tests.
+# (The playground reads these DEPS_ lines too: keep one per line.)
+DEPS_core := scheduler fetcher decoder registers alu lsu pc
+DEPS_gpu  := dcr dispatcher mem_controller core scheduler fetcher decoder registers alu lsu pc
+
+# Package first, then the dependencies, then the module itself.
+VERILOG_SOURCES = $(RTL_DIR)/gpu_pkg.sv $(foreach m,$(DEPS_$(DUT)) $(DUT),$(RTL_DIR)/$(m).sv)
 
 COCOTB_TOPLEVEL     = $(DUT)
 COCOTB_TEST_MODULES = test_$(DUT)

@@ -5,7 +5,7 @@
 #   make test DATA_BITS=16    run with a different data width
 #   make clean
 #   make playground           open the SV Playground in your browser
-UNITS := alu decoder pc dcr fetcher mem_controller registers lsu scheduler dispatcher
+UNITS := alu decoder pc dcr fetcher mem_controller registers lsu scheduler dispatcher core gpu
 
 # Extra parameters per unit test (so tests cover more than the defaults)
 PARAMS_registers := THREAD_ID=2

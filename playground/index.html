@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SV Playground</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">SV Playground</div>
+  <div class="filepath" id="filepath"></div>
+  <div class="savestate" id="savestate"></div>
+  <div class="spacer"></div>
+  <button id="btn-revert" class="ghost" title="Put back the last committed version of this file">Revert</button>
+  <button id="btn-save" class="ghost" title="Save (⌘S)">Save</button>
+  <button id="btn-run" class="primary" title="Save and run the tests (⌘↵)">Run tests <kbd>⌘↵</kbd></button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <nav id="sidebar"></nav>
+
+  <section class="pane" id="editor-pane">
+    <div class="tabs">
+      <button class="tab active" data-etab="code">Your code</button>
+      <button class="tab" data-etab="test">Test file <span class="ro">read only</span></button>
+      <div class="spacer"></div>
+      <div class="lint" id="lint"></div>
+    </div>
+    <div class="editor" id="editor">
+      <div class="scroller" id="scroller">
+        <div class="gutter" id="gutter"></div>
+        <div class="area">
+          <div class="marks" id="marks"></div>
+          <pre class="hl" id="hl" aria-hidden="true"></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pane" id="side-pane">
+    <div class="tabs">
+      <button class="tab active" data-ptab="results">Results</button>
+      <button class="tab" data-ptab="waves">Waves</button>
+      <button class="tab" data-ptab="guide">Guide</button>
+    </div>
+    <div class="panel" id="p-results"></div>
+    <div class="panel" id="p-waves" hidden></div>
+    <div class="panel guide" id="p-guide" hidden></div>
+  </section>
+</main>
+<div id="tip" class="tip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

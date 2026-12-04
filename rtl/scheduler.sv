@@ -1,20 +1,5 @@
-// =====================================================================
-// Scheduler: one per core.                          >>> EXERCISE 3 <<<
-// Full walkthrough: docs/exercises/03-scheduler.md
-// =====================================================================
-//
-// Steps the whole block of threads through the six stages, one
-// instruction at a time, like your breadboard's microcode step counter:
-//
-//   CORE_IDLE ─start─▶ FETCH ─fetched─▶ DECODE ─▶ REQUEST ─▶ WAIT ─LSUs done─▶ EXECUTE ─▶ UPDATE
-//                        ▲                                                                  │
-//                        └────────────── not RET: current_pc <= next_pc ────────────────────┤
-//                                                                  RET: ─▶ CORE_DONE, done=1
-//
-// FETCH and WAIT can last many clocks (waiting on memory); every other
-// stage lasts exactly one clock.
-//
-// Run the tests: make test-scheduler   (or Run tests in the playground)
+// Scheduler: one per core.                              EXERCISE 3
+// Guide: docs/exercises/03-scheduler.md   Test: make test-scheduler
 module scheduler
   import gpu_pkg::*;    // shared definitions: CORE_IDLE .. CORE_DONE, FETCH_FETCHED
 #(
@@ -35,10 +20,6 @@ module scheduler
   output logic                         done            // 1 = block finished (every thread hit RET)
 );
 
-  // One always_ff @(posedge clk) block:
-  //   Step 1. reset; CORE_IDLE waits for start
-  //   Step 2. a case on core_state: the stages that always take one clock,
-  //           FETCH waiting for the fetcher, WAIT waiting for the LSUs
-  //   Step 3. UPDATE: RET finishes the block, anything else moves to next_pc
+  // Write your always_ff block here: the steps are in docs/exercises/03-scheduler.md.
 
 endmodule

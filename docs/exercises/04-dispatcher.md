@@ -2,11 +2,18 @@
 
 **File:** `rtl/dispatcher.sv` · **Test:** `make test-dispatcher` (or press **Run tests** in the playground)
 
-You'll build the part that shares the work out between cores. It's the last
-exercise and the only one that thinks about the whole GPU instead of one core.
-On an NVIDIA GPU this job belongs to the "GigaThread engine". Read the memory
-controller guide (`docs/modules/mem_controller.md`) first: you'll reuse its
-"pick the first free one" trick.
+## The vision
+
+![Where it fits](../img/where-dispatcher.svg)
+
+The dispatcher shares the work out between cores. The host asks for N
+threads; the dispatcher cuts them into [blocks](../concepts.md#threads-and-blocks) and
+hands each block to a free core until all have run. It's the only exercise
+that thinks about the whole GPU instead of one core. (On NVIDIA GPUs this is
+the "GigaThread engine".)
+
+Read the [memory controller guide](../modules/mem_controller.md) first: you'll
+reuse its "pick the first free one" trick.
 
 ---
 
@@ -16,15 +23,7 @@ Your breadboard had one CPU doing one thing. Here the host says "run this
 kernel on 10 threads", but a core only has 4 thread slots. So the dispatcher
 cuts the launch into **blocks** of 4 and deals them out like cards:
 
-```
-   thread_count = 10, THREADS_PER_BLOCK = 4
-   total_blocks = 3:   block 0 = threads 0-3,  block 1 = 4-7,  block 2 = 8-9
-
-   clock ─────────────────────────────────────────────────────────▶
-   core 0:  [ block 0 (4 threads) ] reset [ block 2 (2 threads) ] reset
-   core 1:  [ block 1 (4 threads) ............... ] reset
-                                                       all 3 finished ─▶ done = 1
-```
+![Threads, blocks and cores](../img/blocks.svg)
 
 A core that isn't running a block is held in reset (`core_reset = 1`), which
 puts its scheduler back in IDLE with `current_pc = 0`, ready for a fresh block.

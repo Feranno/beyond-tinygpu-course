@@ -1,13 +1,5 @@
-// GPU: the top level.                           Reading guide: docs/modules/gpu.md
-//
-//   host ─▶ DCR (thread_count) ─▶ dispatcher ─▶ core 0 .. core N-1
-//                                                 │ fetchers     │ LSUs
-//                                   program memory controller   data memory controller
-//                                                 │              │
-//                                   program memory channels    data memory channels
-//                                   (to the testbench)          (to the testbench)
-//
-// Memories live outside the GPU, in the testbench, standing in for HBM.
+// GPU top level: DCR, dispatcher, memory controllers and cores.
+// Guide: docs/modules/gpu.md
 module gpu #(
   parameter int NUM_CORES         = 2,   // cores (mini SMs)
   parameter int THREADS_PER_BLOCK = 4,   // thread lanes per core

@@ -1,14 +1,5 @@
-// Fetcher: one per core.                     Reading guide: docs/modules/fetcher.md
-//
-// Reads the instruction at current_pc from program memory. It uses the
-// same valid/ready handshake as the LSU (exercise 2), but only ever reads:
-//
-//   FETCH_IDLE ──fetch──▶ FETCH_FETCHING ──ready──▶ FETCH_FETCHED
-//       ▲                                                │
-//       └──────────────────── decode ────────────────────┘
-//
-// The scheduler stays in its FETCH stage until fetcher_state is FETCHED;
-// then the decoder reads `instruction` in the DECODE stage.
+// Fetcher: one per core. Reads the instruction at current_pc in FETCH.
+// Guide: docs/modules/fetcher.md
 module fetcher
   import gpu_pkg::*;
 #(

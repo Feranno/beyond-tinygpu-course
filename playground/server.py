@@ -347,6 +347,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/file":
                 p = safe_path(unquote(q["path"]))
                 return self.send({"path": q["path"], "content": p.read_text()})
+            if path == "/api/img":
+                p = safe_path(unquote(q["path"]))
+                types = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg"}
+                if p.suffix not in types:
+                    raise ValueError("not an image")
+                return self.send(p.read_bytes(), ctype=types[p.suffix])
             if path == "/api/original":
                 rel = str(safe_path(unquote(q["path"])).relative_to(ROOT))
                 p = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=ROOT,

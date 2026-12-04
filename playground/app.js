@@ -644,6 +644,13 @@ function mdInline(s) {
   }).join("");
 }
 
+// Resolve a link in the guide being shown (S.mdBase is its folder) to a repo path.
+function resolveDoc(href) {
+  const base = (S.mdBase || "").split("/").filter(Boolean);
+  for (const p of href.split("#")[0].split("/")) { if (p === "..") base.pop(); else if (p !== ".") base.push(p); }
+  return base.join("/");
+}
+
 function md(text) {
   const L = text.split("\n");
   let out = "", para = [];
@@ -657,6 +664,12 @@ function md(text) {
       while (++i < L.length && !/^```/.test(L[i])) code.push(L[i]);
       const lang = /^(sv|systemverilog|verilog)$/.test(m[1]) ? "sv" : /^(py|python)$/.test(m[1]) ? "py" : null;
       out += `<pre><code>${lang ? highlight(code.join("\n"), lang) : esc(code.join("\n"))}</code></pre>`;
+    } else if (/^---+\s*$/.test(l)) {
+      flush();
+      out += "<hr>";
+    } else if ((m = l.match(/^!\[([^\]]*)\]\(([^)]+)\)\s*$/))) {
+      flush();
+      out += `<img class="fig" alt="${esc(m[1])}" src="/api/img?path=${encodeURIComponent(resolveDoc(m[2]))}">`;
     } else if ((m = l.match(/^(#{1,6})\s+(.*)/))) {
       flush();
       out += `<h${m[1].length}>${mdInline(m[2])}</h${m[1].length}>`;
@@ -706,6 +719,7 @@ async function renderGuide() {
   }
   const r = await api("/api/file?path=" + encodeURIComponent(u.guide));
   if (S.unit !== u) return;
+  S.mdBase = u.guide.split("/").slice(0, -1).join("/");
   el.innerHTML = md(r.content);
   el.scrollTop = 0;
   if (u.anchor) {
@@ -723,10 +737,27 @@ $("#p-guide").addEventListener("click", (ev) => {
   if (!a) return;
   const href = a.dataset.href;
   if (/^https?:/.test(href)) return window.open(href, "_blank");
-  const base = S.unit.guide.split("/").slice(0, -1);
-  for (const p of href.split("#")[0].split("/")) { if (p === "..") base.pop(); else if (p !== ".") base.push(p); }
-  const target = S.units.find((x) => x.sv === base.join("/") || x.test === base.join("/"));
-  if (target) openUnit(target.id);
+  const path = resolveDoc(href);
+  const target = S.units.find((x) => x.sv === path || x.test === path || x.guide === path);
+  if (target) return openUnit(target.id);
+  if (path.endsWith(".md")) showDoc(path, href.split("#")[1]);
+});
+
+// Show any other markdown page (e.g. docs/concepts.md) in the guide pane.
+async function showDoc(path, anchor) {
+  const el = $("#p-guide");
+  const r = await api("/api/file?path=" + encodeURIComponent(path));
+  S.mdBase = path.split("/").slice(0, -1).join("/");
+  el.innerHTML = `<p><a data-back>← back to this unit's guide</a></p>` + md(r.content);
+  el.scrollTop = 0;
+  if (anchor) {
+    const slug = (t) => t.toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-");
+    const h = [...el.querySelectorAll("h2, h3")].find((x) => slug(x.textContent) === anchor);
+    if (h) el.scrollTop = h.offsetTop - 12;
+  }
+}
+$("#p-guide").addEventListener("click", (ev) => {
+  if (ev.target.closest("a[data-back]")) renderGuide();
 });
 document.querySelector('[data-ptab="guide"]').addEventListener("click", () => {
   if (S.guideAnchor) { $("#p-guide").scrollTop = S.guideAnchor.offsetTop - 12; S.guideAnchor = null; }

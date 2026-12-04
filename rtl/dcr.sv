@@ -1,8 +1,5 @@
-// Device control register: one per GPU.     Reading guide: docs/modules/dcr.md
-//
-// The host (our cocotb testbench, standing in for a CPU) writes how many
-// threads to launch before pressing start. The dispatcher reads it.
-// In CUDA terms this is the size of the launch (the "grid").
+// Device control register: holds the thread count the host wrote.
+// Guide: docs/modules/dcr.md
 module dcr #(
   parameter int DATA_BITS = 8                     // width of the thread count
 ) (

@@ -1,24 +1,5 @@
-// =====================================================================
-// Load/store unit (LSU): one per thread.            >>> EXERCISE 2 <<<
-// Full walkthrough: docs/exercises/02-lsu.md
-// =====================================================================
-//
-// Reads and writes data memory for LDR and STR. Memory takes an unknown
-// number of clocks to answer, so the LSU is a 4-step state machine:
-//
-//   LSU_IDLE ──request on LDR/STR──▶ LSU_REQUESTING ──▶ LSU_WAITING
-//      ▲                                                    │ ready
-//      └────────────── update ────────── LSU_DONE ◀─────────┘
-//
-// Handshake with memory ("valid/ready"), like ordering at a counter:
-//   1. LSU sets valid=1 and the address, and holds both steady.
-//   2. Memory sets ready=1 for exactly one clock when it's done
-//      (for a read, the data is on mem_read_data in that same clock).
-//   3. On that clock the LSU takes the data, sets valid=0, goes to DONE.
-//
-// The scheduler waits until no LSU is REQUESTING or WAITING.
-//
-// Run the tests: make test-lsu   (or Run tests in the playground)
+// Load/store unit: one per thread.                      EXERCISE 2
+// Guide: docs/exercises/02-lsu.md   Test: make test-lsu
 module lsu
   import gpu_pkg::*;    // shared definitions, e.g. LSU_IDLE (rtl/gpu_pkg.sv)
 #(
@@ -57,11 +38,6 @@ module lsu
   output logic [DATA_BITS-1:0]      lsu_out           // the loaded value (LDR)
 );
 
-  // One always_ff @(posedge clk) block:
-  //   Step 1. if (reset): state to LSU_IDLE, every output to 0
-  //           else if (enable): case (lsu_state) with four branches
-  //   Step 2. IDLE -> REQUESTING; in REQUESTING set valid + address (+ data)
-  //   Step 3. in WAITING, on ready: take data, valid to 0, go to DONE
-  //   Step 4. in DONE, on update: back to IDLE
+  // Write your always_ff block here: the steps are in docs/exercises/02-lsu.md.
 
 endmodule

@@ -2,10 +2,16 @@
 
 **File:** `rtl/registers.sv` · **Test:** `make test-registers` (or press **Run tests** in the playground)
 
-You'll build the place where each thread keeps its numbers. It's 16 registers,
-like 16 copies of your breadboard A register, plus the logic that picks which
-ones to read and which one to write. This page goes in order: the picture, every
-name you'll meet, when things happen, then five small steps, each with a check.
+## The vision
+
+![Where it fits](../img/where-registers.svg)
+
+Every thread needs somewhere to keep its own numbers. The register file is
+that place: 16 registers per thread, so 4 threads hold 4 different sets of
+numbers while running the same instruction. It's also how a thread learns who
+it is (R13 to R15). You'll build one; the core makes 4 copies.
+
+New to the six stages or blocks? Read [the big picture](../concepts.md) first.
 
 ---
 
@@ -24,26 +30,7 @@ needs to read two registers (R2 and R3) and later write one (R1). So instead of 
 separate AO line per register, the register file has **selectors**: you give it
 the number 2, and R2's value comes out.
 
-```
-                        one thread's register file
-                 ┌──────────────────────────────────────┐
- rs_addr (=2) ──▶│ R0                                   │──▶ rs_data  (R2's value)
- rt_addr (=3) ──▶│ R1                                   │──▶ rt_data  (R3's value)
-                 │ ...        general purpose, read/write│
-                 │ R12                                  │
- block_id ──────▶│ R13  %blockIdx   copied every clock  │
-                 │ R14  %blockDim   set at reset only   │
-                 │ R15  %threadIdx  set at reset only   │
-                 └──────────────────────────────────────┘
-                                    ▲
-             write port: rd_addr (=1) picks the register,
-             reg_src picks which value goes in:
-             alu_out  /  lsu_out  /  immediate
-```
-
-Every thread has its **own** register file. The GPU core has 4 threads, so it has
-4 of these. All 4 get the *same* `rs_addr` (everyone runs the same instruction)
-but each holds *different* numbers. That's how one program works on different data.
+![The register file](../img/registers.svg)
 
 **Why R13 to R15?** They let a thread find out who it is. Thread 2 of block 1
 reads R15 and gets 2, reads R13 and gets 1. A kernel uses them to compute which
@@ -102,9 +89,8 @@ They're **read-only**: writes to them are ignored.
 
 ## 3. When things happen
 
-Your 8-bit computer ran each instruction as a few microcode steps (T0, T1, T2...)
-driven by a step counter. Our GPU core does the same with six named steps, called
-**stages**:
+Each instruction passes through [six stages](../concepts.md#the-six-stages).
+The register file acts in two of them:
 
 | Stage | What happens | Register file's job |
 |---|---|---|
@@ -115,8 +101,7 @@ driven by a step counter. Our GPU core does the same with six named steps, calle
 | EXECUTE | ALU calculates | nothing (outputs hold steady, the ALU is using them) |
 | **UPDATE** | save the result | `update` is high: write one register |
 
-So the register file only acts in two of the six stages. The rest of the time
-its outputs must **not** change, because the ALU and LSU are reading them.
+The rest of the time its outputs must **not** change, because the ALU and LSU are reading them.
 
 ---
 

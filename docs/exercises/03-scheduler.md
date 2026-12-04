@@ -2,11 +2,16 @@
 
 **File:** `rtl/scheduler.sv` · **Test:** `make test-scheduler` (or press **Run tests** in the playground)
 
-You'll build the conductor of a core: the state machine that walks all 4
-threads through each instruction together, one stage at a time. It's the
-closest thing in the GPU to your breadboard's microcode step counter, and
-it's where "lockstep" actually happens. Do exercise 2 (LSU) first: the
-scheduler waits on the LSUs.
+## The vision
+
+![Where it fits](../img/where-scheduler.svg)
+
+The scheduler is the conductor of a core: it walks all 4 threads through
+each instruction together, one [stage](../concepts.md#the-six-stages) at a time. One per
+core, so it is where "lockstep" actually happens. It's the GPU's version of
+your breadboard's microcode step counter.
+
+Do exercise 2 first: the scheduler waits on the LSUs.
 
 ---
 
@@ -19,21 +24,7 @@ The scheduler is the same counter, with named steps instead of numbers, and two
 differences: some steps **wait** (memory is slow), and the next instruction's
 address comes from the PC module.
 
-```
-           start
- CORE_IDLE ─────▶ CORE_FETCH ──(fetcher says FETCHED)──▶ CORE_DECODE
-                     ▲   ↺ until fetched                      │
-                     │                                         ▼
-                     │                                   CORE_REQUEST
-                     │                                         │
-                     │                                         ▼
-  current_pc <= next_pc                       ↺ while any LSU busy
-                     │                                   CORE_WAIT
-                     │                                         │
-                CORE_UPDATE ◀──────── CORE_EXECUTE ◀───────────┘
-                     │
-                     └── instruction was RET ──▶ CORE_DONE (done = 1, stays)
-```
+![The scheduler's loop](../img/scheduler-states.svg)
 
 The scheduler doesn't do any work itself. It only says *which stage it is*.
 The core turns `core_state` into the one-clock signals you've already met:

@@ -2,13 +2,17 @@
 
 **File:** `rtl/lsu.sv` · **Test:** `make test-lsu` (or press **Run tests** in the playground)
 
-You'll build the part of a thread that reads and writes data memory. It's your
-first module that has to **wait for something outside itself**, so it's built
-as a small *state machine*. This page goes in order: the picture, every name
-you'll meet, the handshake, then four small steps, each with a check.
+## The vision
 
-Do exercise 1 (register file) first: the LSU gets its address and the value to
-store from the registers.
+![Where it fits](../img/where-lsu.svg)
+
+The LSU is how a thread reaches data memory. `LDR` and `STR` hand it an
+address; it asks memory, waits however long memory takes, and hands back the
+value. One per thread, so 8 in the GPU. It's your first module that waits on
+something outside itself, so it's a small state machine speaking the
+[valid/ready handshake](../concepts.md#the-validready-handshake).
+
+Do exercise 1 first: the LSU gets its address and value from the registers.
 
 ---
 
@@ -28,20 +32,7 @@ advance how long a load will take. So the LSU works like ordering at a counter:
 4. **Report back:** tell the core you're finished, then go back to waiting for
    the next instruction.
 
-```
-   from registers                       to/from data memory controller
-   ┌─────────┐                  ┌─────┐  mem_read_valid  ──▶
-   │ rs_data │── address ─────▶ │     │  mem_read_address ──▶
-   │ rt_data │── value to store▶│ LSU │  ◀── mem_read_ready
-   └─────────┘                  │     │  ◀── mem_read_data
-                                │     │  (and the same four for writes)
-   to register file ◀─ lsu_out ─│     │
-   to scheduler     ◀─ lsu_state│     │
-                                └─────┘
-```
-
-Each thread has its own LSU. With 2 cores × 4 threads, that's 8 LSUs sharing
-4 memory channels (paths into memory), which is why some have to wait longer.
+![The valid/ready handshake](../img/handshake.svg)
 
 ---
 
@@ -107,16 +98,7 @@ sent it back to T0.
 `lsu_state` has four possible values, defined in `rtl/gpu_pkg.sv` as an
 **enum** (a list of names for numbers, so you write `LSU_WAITING` instead of `2`):
 
-```
-              request and (LDR or STR)
-  LSU_IDLE ───────────────────────────▶ LSU_REQUESTING
-     ▲                                       │ next clock
-     │                                       ▼
-     │ update                           LSU_WAITING ──┐ no ready yet:
-     │                                       │  ▲─────┘ stay here
-     │                                       │ ready
-  LSU_DONE ◀─────────────────────────────────┘
-```
+![The LSU's four states](../img/lsu-states.svg)
 
 | State | Meaning | What you do in it |
 |---|---|---|

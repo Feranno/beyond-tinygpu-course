@@ -1,23 +1,5 @@
-// Memory controller: one for program memory, one for data memory.
-//                                            Reading guide: docs/modules/mem_controller.md
-//
-// Many units want memory (8 LSUs, or 2 fetchers) but memory only has a
-// few channels (paths in). The controller is the queue between them:
-// each free channel picks one waiting request, passes it to memory,
-// waits for the answer, and passes the answer back.
-//
-//   consumers (LSUs or fetchers)        channels (to memory)
-//   ┌───────┐ valid/address ─▶ ┌────────────┐ ─▶ valid/address
-//   │  0..N │                  │ controller │
-//   └───────┘ ◀─ ready/data    └────────────┘ ◀─ ready/data
-//
-// Each channel is a 3-step state machine:
-//   CH_IDLE ──found a request──▶ CH_WAIT_MEM ──memory ready──▶ CH_RESPOND ──▶ CH_IDLE
-//   In CH_RESPOND it raises the consumer's ready for exactly one clock.
-//
-// A consumer is "taken" from the clock a channel picks it until that
-// channel is back in CH_IDLE, so two channels never serve one request.
-// Lower-numbered consumers win ties (simple fixed priority).
+// Memory controller: many consumers share a few channels to memory.
+// Lower-numbered consumers win ties. Guide: docs/modules/mem_controller.md
 module mem_controller #(
   parameter int ADDR_BITS     = 8,   // width of a memory address
   parameter int DATA_BITS     = 8,   // width of one memory word
@@ -71,9 +53,8 @@ module mem_controller #(
   end
 
   always_ff @(posedge clk) begin
-    // `claimed` is a scratch variable: consumers picked by an earlier
-    // channel *in this same clock*. Blocking `=` is right here because it's
-    // a temporary, not a flip-flop; it lets channel 1 see channel 0's pick.
+    // claimed: consumers already picked by a lower channel this clock
+    // (blocking `=` on purpose: a temporary, not a flip-flop).
     logic [NUM_CONSUMERS-1:0] claimed;
     logic                     found;
 

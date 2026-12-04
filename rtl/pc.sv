@@ -1,16 +1,5 @@
-// Program counter logic: one per thread.   Reading guide: docs/modules/pc.md
-//
-// Each thread computes its own next PC and keeps its own NZP flags. With
-// no branch divergence (out of scope for now), every thread in a block
-// computes the same next PC, and the core simply uses thread 0's.
-// Keeping it per thread anyway is what makes divergence possible later.
-//
-//   EXECUTE: next_pc = (branch && (nzp_flags & decoded nzp) != 0)
-//                      ? branch target : current_pc + 1
-//   UPDATE:  if the instruction was CMP, nzp_flags <= alu_out[2:0]
-//
-// CMP writes the flags in UPDATE of its own instruction, so a BRnzp right
-// after it already sees them.
+// Program counter: one per thread. next_pc in EXECUTE, NZP flags in UPDATE.
+// Guide: docs/modules/pc.md
 module pc
   import gpu_pkg::*;
 #(

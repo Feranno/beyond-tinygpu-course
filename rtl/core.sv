@@ -1,18 +1,6 @@
-// Core: a mini streaming multiprocessor (SM).   Reading guide: docs/modules/core.md
-//
-// Wires together one fetcher, one decoder and one scheduler (shared) with
-// THREADS_PER_BLOCK copies of the per-thread parts: register file, ALU,
-// LSU and PC. Runs one block of threads, all in lockstep.
-//
-//   ┌────────────────────────── core ──────────────────────────┐
-//   │ scheduler ──core_state──▶ stage strobes (fetch, decode,   │
-//   │                            request, execute, update)      │
-//   │ fetcher ──instruction──▶ decoder ──control signals──┐     │
-//   │                                                      ▼     │
-//   │   thread 0: registers ⇄ ALU, LSU, PC                      │
-//   │   thread 1: registers ⇄ ALU, LSU, PC                      │
-//   │   ...                    (generate loop)                  │
-//   └───────────────────────────────────────────────────────────┘
+// Core: one block of threads. Wiring only: shared scheduler, fetcher, decoder,
+// plus registers, ALU, LSU and PC per thread.
+// Guide: docs/modules/core.md
 module core
   import gpu_pkg::*;
 #(
@@ -108,8 +96,7 @@ module core
   );
 
   // ------------------------------------------------------- per-thread parts
-  // `generate for` stamps out THREADS_PER_BLOCK copies of everything inside,
-  // like placing the same group of chips 4 times on a breadboard.
+  // One copy of everything below per thread.
   for (genvar i = 0; i < THREADS_PER_BLOCK; i++) begin : thread
     logic                 enable;
     logic [DATA_BITS-1:0] rs_data, rt_data, alu_out, lsu_out;

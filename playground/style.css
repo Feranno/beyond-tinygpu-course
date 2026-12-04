@@ -167,6 +167,9 @@ svg.waves text { font-size: 11px; }
 .guide h3 { font-size: 14px; margin: 20px 0 6px; }
 .guide h3.here { background: var(--warn-bg); margin-left: -10px; padding: 4px 10px; box-shadow: inset 2px 0 var(--warn); }
 .guide pre { background: #f4f3ef; border: 1px solid var(--line-soft); padding: 10px 12px; overflow: auto; font-size: 12px; line-height: 1.55; }
+.guide hr { border: 0; border-top: 1px solid var(--line-soft); margin: 18px 0; }
+.guide img.fig { display: block; max-width: 100%; height: auto; margin: 12px 0; }
+.guide a[data-back] { cursor: pointer; }
 .guide pre code { background: none; padding: 0; }
 .guide table { border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
 .guide th, .guide td { border: 1px solid var(--line); padding: 4px 9px; text-align: left; vertical-align: top; }

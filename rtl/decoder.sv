@@ -1,22 +1,5 @@
-// Decoder: one per core, shared by all threads.   Reading guide: docs/modules/decoder.md
-//
-// Turns a 16-bit instruction into the control signals that every thread's
-// ALU, LSU, register file and PC obey. Because there is only one decoder,
-// all threads necessarily do the same thing each cycle: this is the
-// "single instruction" half of SIMT.
-//
-// Instruction formats (bits [15:12] are always the opcode):
-//
-//   R-type   ADD SUB MUL DIV     | op | rd  | rs  | rt  |
-//   LDR                          | op | rd  | rs  |  -  |
-//   STR                          | op |  -  | rs  | rt  |
-//   CMP                          | op |  -  | rs  | rt  |
-//   CONST                        | op | rd  |   imm8    |
-//   BRnzp                        | op |nzp,0|   imm8    |
-//   NOP RET                      | op |       -         |
-//
-// The decoder is registered: outputs change only when `decode` is high
-// (the DECODE stage), so they stay stable through REQUEST..UPDATE.
+// Decoder: one per core. Instruction -> fields + control word, in DECODE.
+// Guide (instruction formats): docs/modules/decoder.md
 module decoder
   import gpu_pkg::*;
 (

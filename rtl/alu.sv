@@ -1,13 +1,5 @@
-// ALU: one per thread.            Reading guide: docs/modules/alu.md
-//
-// Every thread in a block has its own ALU, and they all receive the
-// same control signals from the shared decoder. That's what makes the
-// core SIMD: same operation, different data (each thread's rs/rt come
-// from its own register file).
-//
-// The ALU is registered: it computes during the EXECUTE stage (when
-// `execute` is high) and holds the result in `alu_out` until the next
-// EXECUTE, so the UPDATE stage can write it back to the register file.
+// ALU: one per thread. Calculates in EXECUTE and holds the result.
+// Guide: docs/modules/alu.md
 module alu
   import gpu_pkg::*;
 #(

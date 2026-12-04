@@ -40,6 +40,7 @@ work; press Ctrl+C there to stop. On a Mac you can also double-click
 | ⌘ Z | undo (also undoes Revert) |
 
 Files are saved to the repo as normal, so `git diff` shows your work.
+The button at the top switches between dark and light.
 **Revert** puts back the last committed version of the file.
 
 ## How it works (if you're curious)

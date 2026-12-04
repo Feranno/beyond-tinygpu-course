@@ -94,7 +94,7 @@ def discover_units():
         rtl_units.append({
             "id": rel[:-3],
             "name": sv.name,
-            "group": "Exercises" if md else "Finished modules (read these)",
+            "group": "Exercises" if md else "Finished modules",
             "kind": "rtl",
             "sv": rel,
             "test": str(test.relative_to(ROOT)),

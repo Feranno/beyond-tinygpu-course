@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>SV Playground</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>document.documentElement.dataset.theme = localStorage.getItem("svpg:theme") || "dark";</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -12,6 +13,7 @@
   <div class="filepath" id="filepath"></div>
   <div class="savestate" id="savestate"></div>
   <div class="spacer"></div>
+  <button id="btn-theme" class="ghost"></button>
   <button id="btn-revert" class="ghost" title="Put back the last committed version of this file">Revert</button>
   <button id="btn-save" class="ghost" title="Save (⌘S)">Save</button>
   <button id="btn-run" class="primary" title="Save and run the tests (⌘↵)">Run tests <kbd>⌘↵</kbd></button>
@@ -35,13 +37,14 @@
         <div class="area">
           <div class="marks" id="marks"></div>
           <pre class="hl" id="hl" aria-hidden="true"></pre>
-          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         </div>
       </div>
     </div>
   </section>
 
   <section class="pane" id="side-pane">
+    <div id="divider" title="Drag to resize, double-click to reset"></div>
     <div class="tabs">
       <button class="tab active" data-ptab="results">Results</button>
       <button class="tab" data-ptab="waves">Waves</button>

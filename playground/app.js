@@ -96,55 +96,72 @@ function lineMarks() {
 }
 
 function renderEditor() {
-  const text = ta.value;
-  const lines = highlightLines(text, edLang());
+  const lines = highlightLines(ta.value, edLang());
   const lm = lineMarks();
-  hl.innerHTML = lines.map((l, i) => {
+  let html = "", g = "", mk = "";
+  lines.forEach((l, i) => {
     const e = lm[i + 1];
-    if (!e || e.severity === "focus") return l;
-    const first = (e.message || "").split("\n")[0];
-    return l + `<span class="lens ${e.severity}">    ← ${esc(first)}</span>`;
-  }).join("\n") + "\n ";
-  let g = "", mk = "";
-  for (let i = 1; i <= lines.length; i++) {
-    const e = lm[i];
-    g += `<div data-line="${i}"${e ? ` class="${e.severity}"` : ""}>${i}</div>`;
-    if (e) mk += `<div class="${e.severity}" style="top:${PAD + (i - 1) * LH}px"></div>`;
-  }
+    const lens = e && e.severity !== "focus"
+      ? `<span class="lens ${e.severity}">    ← ${esc((e.message || "").split("\n")[0])}</span>` : "";
+    html += `<div>${l}${lens}</div>`;
+    g += `<div data-line="${i + 1}"${e ? ` class="${e.severity}"` : ""}>${i + 1}</div>`;
+    if (e) mk += `<div class="${e.severity}" data-mark="${i}"></div>`;
+  });
+  hl.innerHTML = html;
   gutter.innerHTML = g;
   marks.innerHTML = mk;
+  layoutLines();
 }
+
+// Long lines wrap, so line numbers and highlights take their height from the text.
+function layoutLines() {
+  const hs = [...hl.children].map((d) => d.offsetHeight);
+  hs.forEach((h, i) => { gutter.children[i].style.height = h + "px"; });
+  for (const m of marks.children) {
+    const d = hl.children[+m.dataset.mark];
+    m.style.top = d.offsetTop + "px";
+    m.style.height = d.offsetHeight + "px";
+  }
+}
+new ResizeObserver(layoutLines).observe(hl);
 
 function setEditor(text, readonly) {
   ta.value = text;
   ta.readOnly = !!readonly;
   ta.setSelectionRange(0, 0);
-  scroller.scrollTop = 0; scroller.scrollLeft = 0;
+  scroller.scrollTop = 0;
   renderEditor();
 }
 
-let charW = 7.8;
-function measure() {
-  const c = document.createElement("canvas").getContext("2d");
-  c.font = getComputedStyle(ta).font;
-  charW = c.measureText("0000000000").width / 10 || charW;
+// Where the caret is drawn, measured on the highlighted copy of the text.
+function caretTop() {
+  const before = ta.value.slice(0, ta.selectionEnd).split("\n");
+  const div = hl.children[before.length - 1];
+  let col = before[before.length - 1].length;
+  if (!div) return PAD;
+  if (!col) return div.offsetTop;
+  const walk = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode()); col -= n.length) {
+    if (n.parentNode.classList.contains("lens")) break;
+    if (col > n.length) continue;
+    const r = document.createRange();
+    r.setStart(n, Math.max(0, col - 1)); r.setEnd(n, col);
+    const box = [...r.getClientRects()].pop();
+    return div.offsetTop + (box ? Math.floor((box.top - div.getBoundingClientRect().top + 4) / LH) * LH : 0);
+  }
+  return div.offsetTop;
 }
 
 function caretIntoView() {
   if (document.activeElement !== ta) return;
-  const before = ta.value.slice(0, ta.selectionEnd);
-  const line = before.split("\n").length - 1;
-  const col = before.length - before.lastIndexOf("\n") - 1;
-  const y = PAD + line * LH;
+  const y = caretTop();
   if (y < scroller.scrollTop + 4) scroller.scrollTop = y - LH;
   else if (y + LH > scroller.scrollTop + scroller.clientHeight - 4) scroller.scrollTop = y + 2 * LH - scroller.clientHeight;
-  const gw = gutter.offsetWidth, x = gw + 14 + col * charW;
-  if (x < scroller.scrollLeft + gw + 10) scroller.scrollLeft = Math.max(0, x - gw - 40);
-  else if (x > scroller.scrollLeft + scroller.clientWidth - 30) scroller.scrollLeft = x - scroller.clientWidth + 60;
 }
 
 function scrollToLine(line) {
-  scroller.scrollTop = Math.max(0, PAD + (line - 1) * LH - scroller.clientHeight / 3);
+  const d = hl.children[line - 1];
+  if (d) scroller.scrollTop = Math.max(0, d.offsetTop - scroller.clientHeight / 3);
 }
 
 function goToLine(line) {
@@ -420,15 +437,15 @@ function renderResults() {
   setBadge(cls === "pass" ? 0 : failed || errs.length);
 
   let h = `<div class="summary ${cls}"><span class="big">${big}</span><span>${esc(sub)}</span><span class="meta">${r.seconds ? r.seconds.toFixed(1) + " s" : ""}</span></div>`;
-  if (r.note) h += `<div class="item warning" style="cursor:default"><div class="head">${inlineMd(r.note)}</div></div>`;
-  if (r.toolchain && r.toolchain.length) h += r.toolchain.map((p) => `<div class="item error" style="cursor:default"><div class="head">${esc(p)}</div></div>`).join("");
+  if (r.note) h += `<div class="item"><div class="head"><span class="dot err"></span>${inlineMd(r.note)}</div></div>`;
+  if (r.toolchain && r.toolchain.length) h += r.toolchain.map((p) => `<div class="item"><div class="head"><span class="dot fail"></span>${esc(p)}</div></div>`).join("");
 
   if (r.errors.length) {
     h += `<div class="section-title">Compiler ${errs.length ? "errors" : "warnings"}</div>`;
     for (const e of [...errs, ...warns]) {
       const other = e.file !== S.unit.sv;
       h += `<div class="item ${e.severity}" data-file="${esc(e.file)}" data-line="${e.line}">
-        <div class="head"><span class="name">${other ? esc(e.file) + " · " : ""}line ${e.line}</span><span class="when">${e.severity}</span></div>
+        <div class="head"><span class="dot ${e.severity === "error" ? "fail" : "err"}"></span><span class="name">${other ? esc(e.file) + " · " : ""}line ${e.line}</span><span class="when">${e.severity}</span></div>
         <div class="body"><div class="raw">${esc(e.message)}</div>${e.explain ? `<div class="hint">${inlineMd(e.explain)}</div>` : ""}</div></div>`;
     }
   }
@@ -513,14 +530,14 @@ function renderWaves() {
   const r = S.unit && S.runs[S.unit.id];
   const w = r && r.waves;
   if (!w || !w.signals.length) {
-    el.innerHTML = `<div class="empty" style="padding:24px 18px">After you run the tests, every signal in your chip shows up here over time,
+    el.innerHTML = `<div class="empty">After you run the tests, every signal in your chip shows up here over time,
       like probing your breadboard with a logic analyser. Tests run one after another, so you'll see each test's
       inputs and what your chip did on every clock edge.</div>`;
     return;
   }
   if (S.ptab !== "waves") return;
   const sigs = orderSignals(w.signals);
-  const ROW = 30, AX = 22, NAMES = 0;
+  const ROW = 32, AX = 24;
   const end = Math.max(w.end, 1);
   if (S.zoomTo) { S.zoom = Math.max(1, Math.min(200, end / 160)); S.zoomTo = false; }
   const avail = Math.max(200, el.clientWidth - 190);
@@ -531,33 +548,33 @@ function renderWaves() {
 
   let svg = `<svg class="waves" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
     <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="5" stroke="#d6c7a6" stroke-width="2"/></pattern></defs>`;
+    <line x1="0" y1="0" x2="0" y2="5" style="stroke:var(--wave-hatch)" stroke-width="2"/></pattern></defs>`;
   // test bands
   tests.forEach((t, i) => {
     const x0 = X(t.start_ns), x1 = X(t.time_ns);
-    if (i % 2) svg += `<rect x="${x0}" y="0" width="${Math.max(0, x1 - x0)}" height="${H}" fill="#f1f0eb"/>`;
+    if (i % 2) svg += `<rect x="${x0}" y="0" width="${Math.max(0, x1 - x0)}" height="${H}" style="fill:var(--wave-band)"/>`;
   });
   // axis
   const steps = [1, 2, 5];
   let step = 1;
-  outer: for (let k = -2; k < 9; k++) for (const s of steps) { step = s * 10 ** k; if (step * px >= 70) break outer; }
+  outer: for (let k = -2; k < 9; k++) for (const s of steps) { step = s * 10 ** k; if (step * px >= 80) break outer; }
   for (let t = 0; t <= end; t += step) {
-    svg += `<line x1="${X(t)}" y1="${AX - 5}" x2="${X(t)}" y2="${H}" stroke="#ebeae4"/>
-      <text x="${X(t) + 3}" y="${AX - 8}" fill="#a9aaa6">${fmtT(t)}</text>`;
+    svg += `<line x1="${X(t)}" y1="${AX - 5}" x2="${X(t)}" y2="${H}" style="stroke:var(--line-soft)"/>
+      <text x="${X(t) + 3}" y="${AX - 8}" style="fill:var(--faint)">${fmtT(t)}</text>`;
   }
-  svg += `<line x1="0" y1="${AX}" x2="${W}" y2="${AX}" stroke="#dddbd4"/>`;
+  svg += `<line x1="0" y1="${AX}" x2="${W}" y2="${AX}" style="stroke:var(--line)"/>`;
   // test labels
   tests.forEach((t) => {
     const x0 = X(t.start_ns);
-    svg += `<line x1="${x0}" y1="0" x2="${x0}" y2="${H}" stroke="#d3d1c9" stroke-dasharray="2 3"/>`;
+    svg += `<line x1="${x0}" y1="0" x2="${x0}" y2="${H}" style="stroke:var(--line)" stroke-dasharray="2 3"/>`;
   });
 
   sigs.forEach((s, i) => {
     const y0 = AX + i * ROW, top = y0 + 7, bot = y0 + ROW - 7, mid = (top + bot) / 2;
-    svg += `<line x1="0" y1="${y0 + ROW}" x2="${W}" y2="${y0 + ROW}" stroke="#ecebe5"/>`;
+    svg += `<line x1="0" y1="${y0 + ROW}" x2="${W}" y2="${y0 + ROW}" style="stroke:var(--line-soft)"/>`;
     const ch = s.changes;
     const isClk = /^clk|clock/i.test(s.name);
-    const color = isClk ? "#8a96a3" : "#4d6177";
+    const color = isClk ? "var(--wave-clk)" : "var(--wave)";
     let path = "";
     for (let j = 0; j < ch.length; j++) {
       const t0 = ch[j][0], t1 = j + 1 < ch.length ? ch[j + 1][0] : end;
@@ -567,7 +584,7 @@ function renderWaves() {
       if (s.width === 1) {
         if (unk) {
           svg += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bot - top}" fill="url(#hatch)"/>
-            <line x1="${x0}" y1="${mid}" x2="${x1}" y2="${mid}" stroke="#b59a63"/>`;
+            <line x1="${x0}" y1="${mid}" x2="${x1}" y2="${mid}" style="stroke:var(--warn)"/>`;
           path += ` M${x1},${mid}`;
         } else {
           const y = v === "1" ? top : bot;
@@ -576,27 +593,26 @@ function renderWaves() {
       } else {
         const sl = Math.min(3, (x1 - x0) / 2);
         svg += `<polygon points="${x0},${mid} ${x0 + sl},${top} ${x1 - sl},${top} ${x1},${mid} ${x1 - sl},${bot} ${x0 + sl},${bot}"
-          fill="${unk ? "url(#hatch)" : "#ffffff"}" stroke="${unk ? "#b59a63" : "#8f9cab"}" stroke-width="1"/>`;
+          style="fill:${unk ? "url(#hatch)" : "var(--raised)"};stroke:var(--${unk ? "warn" : "wave-clk"})" stroke-width="1"/>`;
         const label = fmtVal(v, s.width);
-        if (label.length * 6.7 < x1 - x0 - 8)
-          svg += `<text x="${(x0 + x1) / 2}" y="${mid + 4}" text-anchor="middle" fill="${unk ? "#8c7445" : "#2a2c2e"}">${esc(label)}</text>`;
+        if (label.length * 7.9 < x1 - x0 - 8)
+          svg += `<text x="${(x0 + x1) / 2}" y="${mid + 4}" text-anchor="middle" style="fill:var(--${unk ? "warn" : "ink"})">${esc(label)}</text>`;
       }
     }
-    if (path) svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="1.4"/>`;
+    if (path) svg += `<path d="${path}" fill="none" style="stroke:${color}" stroke-width="1.4"/>`;
   });
   // failures
   tests.filter((t) => t.status === "fail").forEach((t) => {
     const x = X(t.time_ns);
-    svg += `<line x1="${x}" y1="${AX}" x2="${x}" y2="${H}" stroke="#a0584d" stroke-width="1.2" stroke-dasharray="4 3"/>
-      <rect x="${x - 4}" y="${AX - 4}" width="8" height="8" fill="#a0584d"><title>${esc(pretty(t.name))} failed here</title></rect>`;
+    svg += `<line x1="${x}" y1="${AX}" x2="${x}" y2="${H}" style="stroke:var(--fail)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <rect x="${x - 4}" y="${AX - 4}" width="8" height="8" style="fill:var(--fail)"><title>${esc(pretty(t.name))} failed here</title></rect>`;
   });
-  svg += `<line id="wcur" x1="0" y1="0" x2="0" y2="${H}" stroke="#2a2c2e" stroke-width="1" visibility="hidden"/></svg>`;
+  svg += `<line id="wcur" x1="0" y1="0" x2="0" y2="${H}" style="stroke:var(--ink)" stroke-width="1" visibility="hidden"/></svg>`;
 
   const names = [`<div><span class="w">signal</span><span class="w">value</span></div>`]
     .concat(sigs.map((s, i) => `<div><span>${esc(s.name)}${s.width > 1 ? ` <span class="w">[${s.width - 1}:0]</span>` : ""}</span><span class="val" id="wv${i}"></span></div>`));
   el.innerHTML = `<div class="wave-tools">
       <button data-z="0.5">−</button><button data-z="2">+</button><button data-z="fit">fit</button>
-      <span style="width:10px"></span>
       ${["dec", "hex", "bin"].map((x) => `<button data-radix="${x}" class="${S.radix === x ? "on" : ""}">${x}</button>`).join("")}
       <span class="t" id="wtime">hover to read values</span></div>
     <div class="wave-wrap"><div class="wave-names">${names.join("")}</div><div class="wave-svg">${svg}</div></div>`;
@@ -722,6 +738,7 @@ async function renderGuide() {
   S.mdBase = u.guide.split("/").slice(0, -1).join("/");
   el.innerHTML = md(r.content);
   el.scrollTop = 0;
+  S.guideAnchor = S.ptab === "guide" ? null : el.firstElementChild; // a hidden pane can't scroll yet
   if (u.anchor) {
     const name = u.anchor.replace(/`/g, "");
     const h = [...el.querySelectorAll("h2, h3")].find((x) => x.textContent.includes(name));
@@ -758,12 +775,36 @@ async function showDoc(path, anchor) {
 }
 $("#p-guide").addEventListener("click", (ev) => {
   if (ev.target.closest("a[data-back]")) renderGuide();
+  if (ev.target.matches("img.fig")) window.open(ev.target.src, "_blank");
 });
 document.querySelector('[data-ptab="guide"]').addEventListener("click", () => {
   if (S.guideAnchor) { $("#p-guide").scrollTop = S.guideAnchor.offsetTop - 12; S.guideAnchor = null; }
 });
 
 // ------------------------------------------------------------------ wiring
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("#btn-theme").textContent = t === "dark" ? "Light mode" : "Dark mode";
+}
+setTheme(document.documentElement.dataset.theme);
+$("#btn-theme").addEventListener("click", () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("svpg:theme", t);
+  setTheme(t);
+});
+
+const setSide = (w) => document.querySelector("main").style.setProperty("--side", w || "36%");
+setSide(localStorage.getItem("svpg:side"));
+$("#divider").addEventListener("pointerdown", (ev) => { ev.preventDefault(); ev.target.setPointerCapture(ev.pointerId); });
+$("#divider").addEventListener("pointermove", (ev) => {
+  if (!ev.target.hasPointerCapture(ev.pointerId)) return;
+  const w = ((innerWidth - ev.clientX) / innerWidth * 100).toFixed(1) + "%";
+  localStorage.setItem("svpg:side", w);
+  setSide(w);
+});
+$("#divider").addEventListener("pointerup", () => { if (S.ptab === "waves") renderWaves(); });
+$("#divider").addEventListener("dblclick", () => { localStorage.removeItem("svpg:side"); setSide(); });
 
 $("#btn-run").addEventListener("click", runTests);
 $("#btn-save").addEventListener("click", save);
@@ -791,7 +832,6 @@ window.addEventListener("beforeunload", () => {
 });
 
 (async function init() {
-  measure();
   const r = await api("/api/units");
   S.units = r.units;
   if (r.toolchain.length) {

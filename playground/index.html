@@ -10,6 +10,7 @@
 <body>
 <header>
   <div class="brand">SV Playground</div>
+  <button id="btn-map" class="ghost">Map</button>
   <div class="filepath" id="filepath"></div>
   <div class="savestate" id="savestate"></div>
   <div class="spacer"></div>
@@ -27,7 +28,7 @@
   <section class="pane" id="editor-pane">
     <div class="tabs">
       <button class="tab active" data-etab="code">Your code</button>
-      <button class="tab" data-etab="test">Test file <span class="ro">read only</span></button>
+      <button class="tab" data-etab="test">Test file</button>
       <div class="spacer"></div>
       <div class="lint" id="lint"></div>
     </div>
@@ -55,6 +56,17 @@
     <div class="panel guide" id="p-guide" hidden></div>
   </section>
 </main>
+
+<div id="map" hidden>
+  <section class="pane">
+    <div class="tabs">
+      <button class="tab" data-mview="tree">Tree</button>
+      <button class="tab" data-mview="list">All exercises and problems</button>
+    </div>
+    <div class="panel" id="map-view"></div>
+  </section>
+  <section class="pane panel guide" id="map-detail"></section>
+</div>
 <div id="tip" class="tip" hidden></div>
 <script src="/app.js"></script>
 </body>

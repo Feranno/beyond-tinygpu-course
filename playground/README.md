@@ -13,15 +13,28 @@ make playground
 ```
 
 Your browser opens at http://127.0.0.1:8765. Leave the terminal open while you
-work; press Ctrl+C there to stop. On a Mac you can also double-click
-`Playground.command` in Finder.
+work; press Ctrl+C there to stop.
+
+On a Mac, you can make it an app instead. Run this once:
+
+```sh
+./playground/make-app.sh
+```
+
+Then press Command-Space and type `SV Playground`. If it's already running, that
+only opens the browser. It keeps running in the background until you restart your
+Mac or run `pkill -f playground/server.py`.
 
 ## What's on screen
 
+- **Map** (top left): every exercise and design problem, in the order to do them.
+  It follows the Keep the ALUs busy guide. To change both, edit
+  `docs/map.json`, then run `python3 docs/sync_guide.py`.
 - **Left:** every lesson task, exercise and finished module. The square turns
   green or red after you run it, with how many tests pass.
 - **Middle:** your code. Errors are underlined *as you type* (hover the red line
-  number for an explanation). The **Test file** tab shows the test, read only.
+  number for an explanation). The **Test file** tab shows the test,
+  and you can add your own.
 - **Right:**
   - **Guide**: the lesson or exercise text, scrolled to your task.
   - **Results**: each test, what your chip gave vs. what was expected, and a

@@ -1,5 +1,5 @@
 // SV Playground front end. One file, no libraries.
-// Sections: helpers, syntax highlighting, editor, sidebar, results, waves, guide, wiring.
+// Sections: helpers, syntax highlighting, editor, sidebar, results, waves, guide, map, wiring.
 "use strict";
 
 const $ = (s) => document.querySelector(s);
@@ -125,9 +125,8 @@ function layoutLines() {
 }
 new ResizeObserver(layoutLines).observe(hl);
 
-function setEditor(text, readonly) {
+function setEditor(text) {
   ta.value = text;
-  ta.readOnly = !!readonly;
   ta.setSelectionRange(0, 0);
   scroller.scrollTop = 0;
   renderEditor();
@@ -202,24 +201,24 @@ ta.addEventListener("keydown", (ev) => {
   const mod = ev.metaKey || ev.ctrlKey;
   if (mod && ev.key === "s") { ev.preventDefault(); save(); return; }
   if (mod && ev.key === "Enter") { ev.preventDefault(); runTests(); return; }
-  if (ta.readOnly) return;
+  const py = S.etab === "test", pad = py ? "    " : "  ";
   if (ev.key === "Tab") {
     ev.preventDefault();
-    if (ev.shiftKey) replaceLines((ls) => ls.map((l) => l.replace(/^ {1,2}/, "")));
-    else if (ta.value.slice(ta.selectionStart, ta.selectionEnd).includes("\n")) replaceLines((ls) => ls.map((l) => "  " + l));
-    else insert("  ");
+    if (ev.shiftKey) replaceLines((ls) => ls.map((l) => l.replace(py ? /^ {1,4}/ : /^ {1,2}/, "")));
+    else if (ta.value.slice(ta.selectionStart, ta.selectionEnd).includes("\n")) replaceLines((ls) => ls.map((l) => pad + l));
+    else insert(pad);
   } else if (ev.key === "Enter" && !mod && !ev.shiftKey && !ev.altKey) {
     ev.preventDefault();
     const v = ta.value, s = ta.selectionStart;
     const cur = v.slice(v.lastIndexOf("\n", s - 1) + 1, s);
     let ind = cur.match(/^\s*/)[0];
-    if (/(\bbegin|\(|\bcase\b.*\)|\bmodule\b.*)\s*(\/\/.*)?$/.test(cur) && !/\)\s*;\s*$/.test(cur)) ind += "  ";
+    if (py ? /:\s*$/.test(cur) : /(\bbegin|\(|\bcase\b.*\)|\bmodule\b.*)\s*(\/\/.*)?$/.test(cur) && !/\)\s*;\s*$/.test(cur)) ind += pad;
     insert("\n" + ind);
   } else if (mod && ev.key === "/") {
     ev.preventDefault();
-    replaceLines((ls) => ls.every((l) => /^\s*\/\//.test(l) || !l.trim())
-      ? ls.map((l) => l.replace(/^(\s*)\/\/ ?/, "$1"))
-      : ls.map((l) => (l.trim() ? l.replace(/^(\s*)/, "$1// ") : l)));
+    replaceLines((ls) => ls.every((l) => /^\s*(\/\/|#)/.test(l) || !l.trim())
+      ? ls.map((l) => l.replace(/^(\s*)(\/\/|#) ?/, "$1"))
+      : ls.map((l) => (l.trim() ? l.replace(/^(\s*)/, py ? "$1# " : "$1// ") : l)));
   }
 });
 
@@ -246,10 +245,9 @@ ta.addEventListener("input", (ev) => {
 let lintTimer;
 function onInput() {
   renderEditor();
-  if (S.etab !== "code") return;
-  const f = S.files[S.unit.sv];
-  f.content = ta.value;
+  S.files[edPath()].content = ta.value;
   markDirty();
+  if (S.etab !== "code") return;
   clearTimeout(lintTimer);
   lintTimer = setTimeout(lint, 450);
   $("#lint").className = "lint";
@@ -275,20 +273,22 @@ function hideTip() { $("#tip").hidden = true; }
 
 // ------------------------------------------------------------------ files, lint, save
 
+// Your code and its test can both be edited.
+const unsaved = () => (S.unit ? [S.unit.sv, S.unit.test] : []).filter((p) => S.files[p] && S.files[p].content !== S.files[p].saved);
+
 function markDirty() {
-  const f = S.unit && S.files[S.unit.sv];
-  const dirty = f && f.content !== f.saved;
+  const dirty = unsaved().length > 0;
   const el = $("#savestate");
-  el.textContent = !f ? "" : dirty ? "● unsaved" : "saved";
+  el.textContent = !S.unit ? "" : dirty ? "● unsaved" : "saved";
   el.className = "savestate" + (dirty ? " dirty" : "");
 }
 
 async function save() {
-  const f = S.unit && S.files[S.unit.sv];
-  if (!f || f.content === f.saved) return;
-  const content = f.content;
-  await api("/api/save", { path: S.unit.sv, content });
-  f.saved = content;
+  for (const path of unsaved()) {
+    const content = S.files[path].content;
+    await api("/api/save", { path, content });
+    S.files[path].saved = content;
+  }
   markDirty();
 }
 
@@ -340,6 +340,7 @@ $("#sidebar").addEventListener("click", (ev) => {
 });
 
 async function openUnit(id) {
+  showMap(false);
   await save().catch(() => {});
   const u = S.units.find((x) => x.id === id) || S.units[0];
   S.unit = u; S.lint = []; S.focusLine = null; S.cursor = null; S.zoom = 1;
@@ -361,7 +362,7 @@ function switchEditorTab(tab) {
   S.etab = tab;
   document.querySelectorAll("[data-etab]").forEach((b) => b.classList.toggle("active", b.dataset.etab === tab));
   $("#lint").hidden = tab !== "code";
-  setEditor(S.files[edPath()].content, tab === "test");
+  setEditor(S.files[edPath()].content);
   if (tab === "test" && S.focusLine) scrollToLine(S.focusLine);
 }
 document.querySelectorAll("[data-etab]").forEach((b) => b.addEventListener("click", () => switchEditorTab(b.dataset.etab)));
@@ -379,6 +380,7 @@ document.querySelectorAll("[data-ptab]").forEach((b) => b.addEventListener("clic
 async function runTests() {
   if (S.running || !S.unit) return;
   S.running = true;
+  showMap(false);
   const unit = S.unit;
   $("#btn-run").disabled = true;
   const t0 = performance.now();
@@ -386,6 +388,7 @@ async function runTests() {
   $("#p-results").innerHTML = `<div class="summary running"><span class="big">Compiling and running tests</span></div>
     <div class="empty">This runs the same command you'd type in the terminal. It usually takes a few seconds.</div>`;
   try {
+    await save();
     const r = await api("/api/run", { unit: unit.id, content: S.files[unit.sv].content });
     r.seconds = (performance.now() - t0) / 1000;
     S.files[unit.sv].saved = S.files[unit.sv].content;
@@ -433,10 +436,19 @@ function renderResults() {
   if (!r.compiled) { cls = "err"; big = "Didn't compile"; sub = `${errs.length} error${errs.length === 1 ? "" : "s"} to fix before tests can run`; }
   else if (!r.tests.length) { cls = "err"; big = r.timed_out ? "Timed out" : "No tests ran"; }
   else if (!failed) { cls = "pass"; big = r.tests.length === 1 ? "Test passes" : `All ${r.tests.length} tests pass`; }
-  else { cls = "fail"; big = `${failed} of ${r.tests.length} test${r.tests.length > 1 ? "s" : ""} fail`; }
+  else { cls = "fail"; big = r.tests.length === 1 ? "Test fails" : `${failed} of ${r.tests.length} tests fail`; }
   setBadge(cls === "pass" ? 0 : failed || errs.length);
 
   let h = `<div class="summary ${cls}"><span class="big">${big}</span><span>${esc(sub)}</span><span class="meta">${r.seconds ? r.seconds.toFixed(1) + " s" : ""}</span></div>`;
+  if (cls === "pass") {
+    const step = M.nodes.find((n) => n.do.some((t) => t.unit === S.unit.id));
+    const next = step && step.do.find((t) => t.unit && !taskDone(step, t));
+    h += next ? `<p><button class="primary" data-next="${next.unit}">Next: ${esc(next.unit.split("/").pop())}.sv</button></p>`
+      : `<p><button class="primary" data-map>See what's next on the map</button></p>`;
+  }
+  // A test can print "PICTURE name" and 256 brightnesses in hex ("--" if a pixel isn't set).
+  const pics = [...r.log.matchAll(/PICTURE (\w+) ((?:[0-9a-f]{2}|--){256})/g)];
+  if (pics.length) h += `<div class="pics">${pics.map((p) => `<figure><canvas width="16" height="16"></canvas><figcaption>${p[1]}</figcaption></figure>`).join("")}</div>`;
   if (r.note) h += `<div class="item"><div class="head"><span class="dot err"></span>${inlineMd(r.note)}</div></div>`;
   if (r.toolchain && r.toolchain.length) h += r.toolchain.map((p) => `<div class="item"><div class="head"><span class="dot fail"></span>${esc(p)}</div></div>`).join("");
 
@@ -468,8 +480,16 @@ function renderResults() {
     }
   }
   h += `<details class="log"${r.compiled ? "" : " open"}><summary>Terminal output</summary>
-    <div class="cmd">Same as running <code>${esc(r.command)}</code></div><pre>${esc(r.log)}</pre></details>`;
+    <div class="cmd">Same as running <code>${esc(r.command)}</code></div><pre>${esc(r.log.replace(/PICTURE .*\n?/g, ""))}</pre></details>`;
   el.innerHTML = h;
+  el.querySelectorAll("canvas").forEach((c, i) => {
+    const g = c.getContext("2d");
+    pics[i][2].match(/../g).forEach((v, k) => {
+      const n = parseInt(v, 16);
+      g.fillStyle = v === "--" ? "#a0584d" : `rgb(${n},${n},${n})`;
+      g.fillRect(k % 16, k >> 4, 1, 1);
+    });
+  });
 }
 
 function setBadge(n) {
@@ -478,6 +498,9 @@ function setBadge(n) {
 }
 
 $("#p-results").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-map]")) return showMap(true);
+  const next = ev.target.closest("[data-next]");
+  if (next) return openUnit(next.dataset.next);
   const err = ev.target.closest("[data-file]");
   const tl = ev.target.closest("[data-testline]");
   const wt = ev.target.closest("[data-wavet]");
@@ -781,6 +804,103 @@ document.querySelector('[data-ptab="guide"]').addEventListener("click", () => {
   if (S.guideAnchor) { $("#p-guide").scrollTop = S.guideAnchor.offsetTop - 12; S.guideAnchor = null; }
 });
 
+// ------------------------------------------------------------------ map
+// What to do and in which order. The steps are in docs/map.json and follow the guide.
+// An exercise with a unit is done when its tests pass. Everything else is ticked by hand.
+
+const M = { nodes: [], sel: null, view: "tree" };
+const tickKey = (n, t) => `svpg:map:${n.id}:${t === n.problem ? "problem" : n.do.indexOf(t)}`;
+const unitStatus = (id) => (JSON.parse(localStorage.getItem(statusKey(id)) || "null") || {}).state;
+const taskDone = (n, t) => (t.unit ? unitStatus(t.unit) === "pass" : !!localStorage.getItem(tickKey(n, t)));
+const stepDone = (n) => n.do.every((t) => taskDone(n, t));
+const stepReady = (n) => n.needs.every((id) => stepDone(M.nodes.find((x) => x.id === id)));
+
+// The one thing to do now.
+const currentStep = () => M.nodes.find((n) => !stepDone(n) && stepReady(n));
+
+function showMap(on) {
+  $("#map").hidden = !on;
+  document.querySelector("main").hidden = on;
+  document.body.classList.toggle("mapping", on);
+  $("#btn-map").textContent = on ? "Back to code" : "Map";
+  if (!on) return;
+  M.sel = (currentStep() || M.nodes[0]).id;
+  renderMap();
+  const el = $("#map-view .now");
+  if (el) el.scrollIntoView({ block: "center" });
+}
+
+function renderMap() {
+  document.querySelectorAll("[data-mview]").forEach((b) => b.classList.toggle("active", b.dataset.mview === M.view));
+  const now = currentStep();
+  const state = (n) => (stepDone(n) ? "done" : n === now ? "now" : stepReady(n) ? "ready" : "later");
+  // One exercise or problem: a tick, what to do, and a button if there's a file to open.
+  const task = (n, t) => {
+    const u = t.unit && S.units.find((x) => x.id === t.unit);
+    const next = n === now && t === n.do.find((x) => !taskDone(n, x));
+    return `<div class="task"><label><input type="checkbox" data-tick="${tickKey(n, t)}"${taskDone(n, t) ? " checked" : ""}${
+      u ? ' disabled title="Ticks itself when the tests pass"' : ""}><span>${inlineMd(t.text)}</span></label>${
+      u ? `<button class="${next ? "primary" : "ghost"}" data-open="${u.id}">${esc(u.name)}</button>` : ""}</div>`;
+  };
+
+  if (M.view === "tree") {
+    $("#map-view").innerHTML = `<div class="tree"><svg></svg>${M.nodes.map((n) => `
+      <button class="step ${state(n)}${n.id === M.sel ? " sel" : ""}" data-step="${n.id}" style="grid-area:${n.row + 1}/${n.col + 1}">
+        <span class="dot ${stepDone(n) ? "pass" : ""}"></span><span><b>${esc(n.title)}</b>
+        <small>${n === now ? `Do this next: ${n.do.filter((t) => taskDone(n, t)).length} of ${n.do.length} done` : `${n.kind}: ${esc(n.topic)}`}</small></span></button>`).join("")}</div>`;
+    drawLines();
+  } else {
+    let group = "", h = "";
+    for (const n of M.nodes) {
+      if (n.group !== group) { group = n.group; h += `<h2>${esc(group)}</h2>`; }
+      h += `<div class="todo ${state(n)}"><a data-step="${n.id}">${esc(n.title)}</a>
+        ${n.do.map((t) => task(n, t)).join("")}${n.problem ? `<p class="auto">Design problem</p>${task(n, n.problem)}` : ""}</div>`;
+    }
+    $("#map-view").innerHTML = `<div class="guide">${h}</div>`;
+  }
+
+  const n = M.nodes.find((x) => x.id === M.sel);
+  const needs = n.needs.map((id) => M.nodes.find((x) => x.id === id));
+  $("#map-detail").innerHTML = `<h1>${esc(n.title)}</h1><p>${inlineMd(n.idea)}</p>
+    <p><a href="${M.guide}#${n.step}" target="_blank" rel="noopener">Read this step in Keep the ALUs busy</a></p>
+    ${needs.length ? `<h3>Finish first</h3><ul class="needs">${needs.map((x) =>
+      `<li><span class="dot ${stepDone(x) ? "pass" : ""}"></span><a data-step="${x.id}">${esc(x.title)}</a>${stepDone(x) ? " (done)" : ""}</li>`).join("")}</ul>` : ""}
+    <h3>Exercises</h3>${n.do.map((t) => task(n, t)).join("")}
+    ${n.problem ? `<h3>Design problem</h3>${task(n, n.problem)}` : ""}`;
+}
+
+// Lines run down from each step to the ones that need it.
+function drawLines() {
+  const tree = $("#map-view .tree");
+  if (!tree || !tree.offsetWidth) return;
+  const at = (id) => tree.querySelector(`.step[data-step="${id}"]`);
+  let h = "";
+  for (const n of M.nodes) for (const id of n.needs) {
+    const a = at(id), b = at(n.id);
+    const x0 = a.offsetLeft + a.offsetWidth / 2, y0 = a.offsetTop + a.offsetHeight;
+    const x1 = b.offsetLeft + b.offsetWidth / 2, y1 = b.offsetTop;
+    h += `<path class="${b.classList.contains("now") ? "now" : ""}" d="M${x0},${y0} V${y1 - 12} H${x1} V${y1}"/>`;
+  }
+  tree.querySelector("svg").innerHTML = h;
+}
+new ResizeObserver(drawLines).observe($("#map-view"));
+
+$("#btn-map").addEventListener("click", () => showMap($("#map").hidden));
+$("#map").addEventListener("click", (ev) => {
+  const open = ev.target.closest("[data-open]"), view = ev.target.closest("[data-mview]");
+  const step = ev.target.closest("a[data-step], button[data-step]");
+  if (open) return openUnit(open.dataset.open);
+  if (view) M.view = view.dataset.mview;
+  else if (step) M.sel = step.dataset.step;
+  else return;
+  renderMap();
+});
+$("#map").addEventListener("change", (ev) => {
+  if (ev.target.checked) localStorage.setItem(ev.target.dataset.tick, "1");
+  else localStorage.removeItem(ev.target.dataset.tick);
+  renderMap();
+});
+
 // ------------------------------------------------------------------ wiring
 
 function setTheme(t) {
@@ -809,9 +929,8 @@ $("#divider").addEventListener("dblclick", () => { localStorage.removeItem("svpg
 $("#btn-run").addEventListener("click", runTests);
 $("#btn-save").addEventListener("click", save);
 $("#btn-revert").addEventListener("click", async () => {
-  if (!confirm(`Replace ${S.unit.sv} with its last committed version?\n\nYou can still undo with ⌘Z right after.`)) return;
-  const r = await api("/api/original?path=" + encodeURIComponent(S.unit.sv));
-  if (S.etab !== "code") switchEditorTab("code");
+  if (!confirm(`Replace ${edPath()} with its last committed version?\n\nYou can still undo with ⌘Z right after.`)) return;
+  const r = await api("/api/original?path=" + encodeURIComponent(edPath()));
   ta.focus();
   ta.setSelectionRange(0, ta.value.length);
   insert(r.content);
@@ -824,16 +943,16 @@ document.addEventListener("keydown", (ev) => {
   if (mod && ev.key === "Enter") { ev.preventDefault(); runTests(); }
 });
 window.addEventListener("beforeunload", () => {
-  const f = S.unit && S.files[S.unit.sv];
-  if (f && f.content !== f.saved) navigator.sendBeacon && fetch("/api/save", {
+  for (const path of unsaved()) fetch("/api/save", {
     method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: S.unit.sv, content: f.content }),
+    body: JSON.stringify({ path, content: S.files[path].content }),
   });
 });
 
 (async function init() {
   const r = await api("/api/units");
   S.units = r.units;
+  Object.assign(M, JSON.parse((await api("/api/file?path=docs/map.json")).content));
   if (r.toolchain.length) {
     $("#banner").hidden = false;
     $("#banner").innerHTML = "Setup needed: " + r.toolchain.map(esc).join(" · ");

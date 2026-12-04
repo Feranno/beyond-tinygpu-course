@@ -3,13 +3,14 @@
 #   make test-alu             run one unit test
 #   make test DATA_BITS=16    run with a different data width
 #   make clean
+#   make playground           open the SV Playground in your browser
 UNITS := alu decoder pc registers lsu
 
 # Extra parameters per unit test (so tests cover more than the defaults)
 PARAMS_registers := THREAD_ID=2
 TESTS := $(addprefix test-,$(UNITS))
 
-.PHONY: test clean $(TESTS)
+.PHONY: test clean playground $(TESTS)
 
 test: $(TESTS)
 
@@ -18,3 +19,7 @@ $(TESTS):
 
 clean:
 	rm -rf test/sim_build test/results.xml test/__pycache__ test/*.vcd test/*.fst
+
+# Uses .venv's Python if there is one (that's where cocotb is installed).
+playground:
+	@if [ -x .venv/bin/python ]; then .venv/bin/python playground/server.py; else python3 playground/server.py; fi

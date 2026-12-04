@@ -61,9 +61,20 @@ module registers
 );
 
   // Step 1: declare the register array (16 registers of DATA_BITS each).
-
+  logic [DATA_BITS:0] mem [16];
+  
   // Steps 2-5: one always_ff @(posedge clk) block.
+  always_ff @(posedge clk) begin
+    
+    
   //   2. if (reset): all registers to 0, then R14 and R15, then both outputs
+    if (reset) 
+      for (int i = 0; i <= 13; i++) begin
+        mem[i] <= '0;
+      end
+      mem[NUM_REGS-2] <= DATA_BITS'(THREADS_PER_BLOCK);
+      mem[NUM_REGS-3] <= DATA_BITS'(THREAD_ID);
+      
   //   3. else if (enable): reads when request is high
   //   4.                   R13 <= block_id every clock
   //   5.                   write when update && reg_write_enable && rd_addr below R13

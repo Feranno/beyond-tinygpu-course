@@ -1,6 +1,7 @@
 # Top-level convenience targets.
 #   make test                 run every unit test
 #   make test-alu             run one unit test
+#   make test-registers TEST=test_reset_values   run only matching tests
 #   make test DATA_BITS=16    run with a different data width
 #   make clean
 #   make playground           open the SV Playground in your browser
@@ -15,7 +16,7 @@ TESTS := $(addprefix test-,$(UNITS))
 test: $(TESTS)
 
 $(TESTS):
-	$(MAKE) -C test DUT=$(@:test-%=%) $(if $(DATA_BITS),DATA_BITS=$(DATA_BITS)) PARAMS="$(PARAMS_$(@:test-%=%))"
+	$(MAKE) -C test DUT=$(@:test-%=%) $(if $(DATA_BITS),DATA_BITS=$(DATA_BITS)) PARAMS="$(PARAMS_$(@:test-%=%))" $(if $(TEST),TEST="$(TEST)")
 
 clean:
 	rm -rf test/sim_build test/results.xml test/__pycache__ test/*.vcd test/*.fst

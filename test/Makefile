@@ -2,6 +2,7 @@
 #   make -C test DUT=alu                 # run test/test_alu.py against rtl/alu.sv
 #   make -C test DUT=alu DATA_BITS=16    # same test, different width
 #   make -C test DUT=registers PARAMS="THREAD_ID=2"
+#   make -C test DUT=registers TEST=test_reset_values   # run only matching tests
 SIM          ?= icarus
 TOPLEVEL_LANG = verilog
 DUT          ?= alu
@@ -18,6 +19,11 @@ COMPILE_ARGS += -g2012
 COMPILE_ARGS += $(foreach p,$(PARAMS),-P$(DUT).$(p))
 ifdef DATA_BITS
 COMPILE_ARGS += -P$(DUT).DATA_BITS=$(DATA_BITS)
+endif
+
+# Run only the tests whose names match TEST (a regular expression).
+ifdef TEST
+export COCOTB_TEST_FILTER := $(TEST)
 endif
 
 include $(shell cocotb-config --makefiles)/Makefile.sim

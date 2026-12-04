@@ -1,63 +1,71 @@
-// Register file: one per thread.                        >>> EXERCISE 1 <<<
+// =====================================================================
+// Register file: one per thread.                    >>> EXERCISE 1 <<<
+// Full walkthrough: docs/exercises/01-registers.md
+// =====================================================================
 //
-// Each thread owns NUM_REGS registers of DATA_BITS each. Because all
-// threads in a block run the same instruction, the decoder sends every
-// register file the same rd/rs/rt numbers, but each one holds different
-// values. The last three registers are how a thread finds out who it is:
+// 16 registers, like 16 of your breadboard A registers, plus selectors
+// that pick which two to read and which one to write by *number*.
 //
-//   R0  .. R12   general purpose, read/write
-//   R13          %blockIdx   which block this is (from the dispatcher)
-//   R14          %blockDim   threads per block  (= THREADS_PER_BLOCK)
-//   R15          %threadIdx  this thread's index inside the block (= THREAD_ID)
+//                  ┌───────────────────────────────┐
+//   rs_addr  ─────▶│ R0 .. R12  general purpose    │──▶ rs_data
+//   rt_addr  ─────▶│ R13 %blockIdx  (= block_id)   │──▶ rt_data
+//   block_id ─────▶│ R14 %blockDim  (read-only)    │
+//                  │ R15 %threadIdx (read-only)    │
+//                  └───────────────────────────────┘
+//                      ▲ rd_addr picks which register to write,
+//                        reg_src picks alu_out / lsu_out / immediate
 //
-// R13..R15 are read-only: writes to them are ignored.
+// When things happen (the core's six stages: FETCH, DECODE, REQUEST,
+// WAIT, EXECUTE, UPDATE; this module only acts in two of them):
+//   REQUEST (request=1): rs_data <= register rs_addr, rt_data <= register rt_addr
+//   UPDATE  (update=1):  if reg_write_enable, register rd_addr <= chosen value
+//   Every clock:         R13 <= block_id
+//   Outputs must not change at any other time.
+//   Nothing changes while enable=0.
 //
-// Timing (the core turns its pipeline stage into these strobes):
-//   * `request` high (REQUEST stage): latch regs[rs_addr] into rs_data and
-//     regs[rt_addr] into rt_data. They must hold until the next request.
-//   * `update` high (UPDATE stage): if reg_write_enable, write the value
-//     picked by reg_src into regs[rd_addr].
-//   * Nothing happens while `enable` is low (thread not active in this block).
-//
-// The spec is in docs/exercises/01-registers.md. Run: make test-registers
+// Run the tests: make test-registers   (or Run tests in the playground)
 module registers
-  import gpu_pkg::*;
+  import gpu_pkg::*;    // shared definitions, e.g. REG_SRC_ALU (rtl/gpu_pkg.sv)
 #(
-  parameter int THREADS_PER_BLOCK = 4,
-  parameter int THREAD_ID         = 0,
-  parameter int DATA_BITS         = 8,
-  parameter int NUM_REGS          = 16,
-  localparam int REG_BITS         = $clog2(NUM_REGS)
+  // Parameters: knobs fixed when the chip is built.
+  parameter int THREADS_PER_BLOCK = 4,  // threads per core; reset value of R14
+  parameter int THREAD_ID         = 0,  // which thread owns this copy (0..3); reset value of R15
+  parameter int DATA_BITS         = 8,  // width of each register, in bits
+  parameter int NUM_REGS          = 16, // number of registers
+  localparam int REG_BITS         = $clog2(NUM_REGS)  // bits in a register number (16 → 4)
 ) (
-  input  logic                 clk,
-  input  logic                 reset,
-  input  logic                 enable,
+  input  logic                 clk,       // clock: changes happen on its rising edge
+  input  logic                 reset,     // 1 = go back to starting values
+  input  logic                 enable,    // 1 = this thread is in use; 0 = do nothing
 
-  input  logic [DATA_BITS-1:0] block_id,      // goes into %blockIdx
+  input  logic [DATA_BITS-1:0] block_id,  // which block this core is running; copied into R13
 
-  input  logic                 request,       // core is in REQUEST
-  input  logic                 update,        // core is in UPDATE
+  input  logic                 request,   // 1 for one clock in the REQUEST stage: read now
+  input  logic                 update,    // 1 for one clock in the UPDATE stage: write now
 
-  // From the decoder
-  input  logic [REG_BITS-1:0]  rd_addr,
-  input  logic [REG_BITS-1:0]  rs_addr,
-  input  logic [REG_BITS-1:0]  rt_addr,
-  input  logic                 reg_write_enable,
-  input  reg_src_t             reg_src,
-  input  logic [DATA_BITS-1:0] immediate,
+  // From the decoder (same values for every thread in the core)
+  input  logic [REG_BITS-1:0]  rd_addr,          // number of the register to write ("destination")
+  input  logic [REG_BITS-1:0]  rs_addr,          // number of the 1st register to read ("source 1")
+  input  logic [REG_BITS-1:0]  rt_addr,          // number of the 2nd register to read ("source 2")
+  input  logic                 reg_write_enable, // 1 = this instruction writes a register
+  input  reg_src_t             reg_src,          // which value to write: REG_SRC_ALU / _LSU / _CONST
+  input  logic [DATA_BITS-1:0] immediate,        // number inside the instruction (CONST R1, 42)
 
-  // Candidate values to write back
-  input  logic [DATA_BITS-1:0] alu_out,
-  input  logic [DATA_BITS-1:0] lsu_out,
+  // Values that can be written back
+  input  logic [DATA_BITS-1:0] alu_out,   // this thread's ALU result (ADD, SUB, MUL, DIV)
+  input  logic [DATA_BITS-1:0] lsu_out,   // value this thread loaded from memory (LDR)
 
   // To this thread's ALU and LSU
-  output logic [DATA_BITS-1:0] rs_data,
-  output logic [DATA_BITS-1:0] rt_data
+  output logic [DATA_BITS-1:0] rs_data,   // value of register rs_addr, captured in REQUEST
+  output logic [DATA_BITS-1:0] rt_data    // value of register rt_addr, captured in REQUEST
 );
 
-  // TODO: declare the register array.
+  // Step 1: declare the register array (16 registers of DATA_BITS each).
 
-  // TODO: write the always_ff block. Remember reset values for all
-  // registers, including R14 and R15.
+  // Steps 2-5: one always_ff @(posedge clk) block.
+  //   2. if (reset): all registers to 0, then R14 and R15, then both outputs
+  //   3. else if (enable): reads when request is high
+  //   4.                   R13 <= block_id every clock
+  //   5.                   write when update && reg_write_enable && rd_addr below R13
 
 endmodule

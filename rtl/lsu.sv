@@ -1,67 +1,67 @@
-// Load/store unit: one per thread.                      >>> EXERCISE 2 <<<
+// =====================================================================
+// Load/store unit (LSU): one per thread.            >>> EXERCISE 2 <<<
+// Full walkthrough: docs/exercises/02-lsu.md
+// =====================================================================
 //
-// The LSU is how a thread talks to global data memory. Memory is slow and
-// its latency varies (other LSUs are queued in front of you at the memory
-// controller), so this is a small state machine rather than a wire:
+// Reads and writes data memory for LDR and STR. Memory takes an unknown
+// number of clocks to answer, so the LSU is a 4-step state machine:
 //
-//   IDLE ──request & (LDR or STR)──▶ REQUESTING ──▶ WAITING ──mem ready──▶ DONE
-//    ▲                                                                       │
-//    └────────────────────────────────── update ─────────────────────────────┘
+//   LSU_IDLE ──request on LDR/STR──▶ LSU_REQUESTING ──▶ LSU_WAITING
+//      ▲                                                    │ ready
+//      └────────────── update ────────── LSU_DONE ◀─────────┘
 //
-// The scheduler sits in its WAIT stage until no LSU in the block is
-// REQUESTING or WAITING. That stall is the cost of memory latency that real
-// GPUs hide by switching to another warp (out of scope here).
+// Handshake with memory ("valid/ready"), like ordering at a counter:
+//   1. LSU sets valid=1 and the address, and holds both steady.
+//   2. Memory sets ready=1 for exactly one clock when it's done
+//      (for a read, the data is on mem_read_data in that same clock).
+//   3. On that clock the LSU takes the data, sets valid=0, goes to DONE.
 //
-// Memory handshake (valid/ready), shown for a load:
-//   * The LSU raises mem_read_valid with mem_read_address and holds both
-//     steady until it sees mem_read_ready.
-//   * The memory controller raises mem_read_ready for exactly one clock,
-//     with mem_read_data valid in that same clock.
-//   * On that clock the LSU captures the data into lsu_out, drops valid,
-//     and moves to DONE.
-// Stores work the same way with the mem_write_* signals; there is no data
-// to capture.
+// The scheduler waits until no LSU is REQUESTING or WAITING.
 //
-// The spec is in docs/exercises/02-lsu.md. Run: make test-lsu
+// Run the tests: make test-lsu   (or Run tests in the playground)
 module lsu
-  import gpu_pkg::*;
+  import gpu_pkg::*;    // shared definitions, e.g. LSU_IDLE (rtl/gpu_pkg.sv)
 #(
-  parameter int DATA_BITS      = 8,
-  parameter int DATA_ADDR_BITS = 8
+  parameter int DATA_BITS      = 8,   // width of a data value, in bits
+  parameter int DATA_ADDR_BITS = 8    // width of a memory address (8 → 256 addresses)
 ) (
-  input  logic                      clk,
-  input  logic                      reset,
-  input  logic                      enable,           // thread is active
+  input  logic                      clk,              // clock
+  input  logic                      reset,            // 1 = go back to starting values
+  input  logic                      enable,           // 1 = this thread is in use
 
-  input  logic                      request,          // core is in REQUEST
-  input  logic                      update,           // core is in UPDATE
+  input  logic                      request,          // 1 for one clock in REQUEST: start the access
+  input  logic                      update,           // 1 for one clock in UPDATE: instruction finishing
 
-  // From the decoder
-  input  logic                      mem_read_enable,  // this instruction is LDR
-  input  logic                      mem_write_enable, // this instruction is STR
+  // From the decoder (steady for the whole instruction)
+  input  logic                      mem_read_enable,  // 1 = this instruction is LDR (load)
+  input  logic                      mem_write_enable, // 1 = this instruction is STR (store)
 
   // From this thread's register file
-  input  logic [DATA_BITS-1:0]      rs_data,          // address
-  input  logic [DATA_BITS-1:0]      rt_data,          // value to store
+  input  logic [DATA_BITS-1:0]      rs_data,          // the memory address to read or write
+  input  logic [DATA_BITS-1:0]      rt_data,          // the value to store (STR only)
 
-  // Read port (to the data memory controller)
-  output logic                      mem_read_valid,
-  output logic [DATA_ADDR_BITS-1:0] mem_read_address,
-  input  logic                      mem_read_ready,
-  input  logic [DATA_BITS-1:0]      mem_read_data,
+  // Read side, to/from the data memory controller
+  output logic                      mem_read_valid,   // 1 = "please serve my read"; hold until ready
+  output logic [DATA_ADDR_BITS-1:0] mem_read_address, // address to read; steady while valid
+  input  logic                      mem_read_ready,   // memory: "done", for exactly one clock
+  input  logic [DATA_BITS-1:0]      mem_read_data,    // the value read; valid when ready is 1
 
-  // Write port (to the data memory controller)
-  output logic                      mem_write_valid,
-  output logic [DATA_ADDR_BITS-1:0] mem_write_address,
-  output logic [DATA_BITS-1:0]      mem_write_data,
-  input  logic                      mem_write_ready,
+  // Write side, to/from the data memory controller
+  output logic                      mem_write_valid,  // 1 = "please do my write"; hold until ready
+  output logic [DATA_ADDR_BITS-1:0] mem_write_address,// address to write
+  output logic [DATA_BITS-1:0]      mem_write_data,   // value to write
+  input  logic                      mem_write_ready,  // memory: "written", for exactly one clock
 
   // To the scheduler and register file
-  output lsu_state_t                lsu_state,
-  output logic [DATA_BITS-1:0]      lsu_out           // loaded value
+  output lsu_state_t                lsu_state,        // which step we're on: LSU_IDLE .. LSU_DONE
+  output logic [DATA_BITS-1:0]      lsu_out           // the loaded value (LDR)
 );
 
-  // TODO: one always_ff block holding the state machine. Use a case
-  // statement on lsu_state.
+  // One always_ff @(posedge clk) block:
+  //   Step 1. if (reset): state to LSU_IDLE, every output to 0
+  //           else if (enable): case (lsu_state) with four branches
+  //   Step 2. IDLE -> REQUESTING; in REQUESTING set valid + address (+ data)
+  //   Step 3. in WAITING, on ready: take data, valid to 0, go to DONE
+  //   Step 4. in DONE, on update: back to IDLE
 
 endmodule

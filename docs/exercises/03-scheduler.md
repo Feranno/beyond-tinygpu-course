@@ -15,6 +15,14 @@ Do exercise 2 first: the scheduler waits on the LSUs.
 
 ---
 
+## The code, wire by wire
+
+![scheduler.sv, wire by wire](../img/map-scheduler.svg)
+
+This is the finished `rtl/scheduler.sv` you're building. Each box is an `always` block or `assign` the steps ask for, each wire is a port or signal with its real name, and the black tags are the values in one example. When your tests pass, your file matches this picture.
+
+---
+
 ## 1. The picture
 
 On your breadboard, a 3-bit counter stepped through T0, T1, T2, T3, T4 for every

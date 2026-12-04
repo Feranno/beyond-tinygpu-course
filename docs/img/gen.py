@@ -455,4 +455,4 @@ if __name__ == "__main__":
     for name, (t, s, hi) in WHERE.items():
         architecture(name, t, s, hi)
     stages(); handshake(); blocks(); registers(); state_lsu(); state_fetcher()
-    state_scheduler(); alu(); decoder(); pc(); dcr(); mem_controller(); gpu_host(); assembler()
+    state_scheduler(); decoder(); mem_controller(); gpu_host(); assembler()

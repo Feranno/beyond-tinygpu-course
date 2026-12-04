@@ -17,6 +17,14 @@ reuse its "pick the first free one" trick.
 
 ---
 
+## The code, wire by wire
+
+![dispatcher.sv, wire by wire](../img/map-dispatcher.svg)
+
+This is the finished `rtl/dispatcher.sv` you're building. Each box is an `always` block or `assign` the steps ask for, each wire is a port or signal with its real name, and the black tags are the values in one example. When your tests pass, your file matches this picture.
+
+---
+
 ## 1. The picture
 
 Your breadboard had one CPU doing one thing. Here the host says "run this

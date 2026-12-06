@@ -99,6 +99,12 @@ def create(sid):
     return {"content": p.read_text()}
 
 
+def solution(sid):
+    """The worked solution for a step (all of its parts), or None if there isn't one yet."""
+    p = BOX / "solutions" / file_path(sid).name
+    return {"content": p.read_text() if p.exists() else None}
+
+
 def read(sid):
     p = file_path(sid)
     return {"content": p.read_text() if p.exists() else None}
@@ -183,6 +189,8 @@ def get(path, q):
         return guide(q["step"], q["part"])
     if path == "/api/sandbox/file":
         return read(q["step"])
+    if path == "/api/sandbox/solution":
+        return solution(q["step"])
     return None
 
 

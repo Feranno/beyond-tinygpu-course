@@ -185,8 +185,30 @@ function renderFileBar() {
   $("#btn-save").disabled = S.content === null;
 }
 
+// The worked solution sits over the editor when toggled on; the file itself is never changed.
+async function loadSolution() {
+  const s = stepOf(S.step), b = $("#btn-solution");
+  S.solution = (await api(`/api/sandbox/solution?step=${s.id}`)).content;
+  b.hidden = S.solution === null;
+  showSolution(false);
+}
+function showSolution(on) {
+  const s = stepOf(S.step), box = $("#solution");
+  on = on && S.solution !== null;
+  $("#btn-solution").setAttribute("aria-pressed", on);
+  $("#btn-solution").textContent = on ? "Hide solution" : "Solution";
+  box.hidden = !on;
+  if (on) {
+    box.querySelector(".solution-note").textContent =
+      `Worked solution: sandbox/solutions/${s.file}, all ${s.parts.length} parts. Read-only; your file is unchanged.`;
+    box.querySelector("pre").textContent = S.solution;
+  }
+}
+$("#btn-solution").addEventListener("click", () => showSolution($("#solution").hidden));
+
 async function openStep() {
   const s = stepOf(S.step);
+  loadSolution();
   const f = await api(`/api/sandbox/file?step=${s.id}`);
   S.content = S.saved = f.content;
   S.errors = [];

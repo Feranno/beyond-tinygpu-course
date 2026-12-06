@@ -187,6 +187,10 @@ details.log pre, details.detail pre { line-height: 1.5; background: var(--editor
 #gutter .bad { color: var(--fail); font-weight: 700; }
 #code { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--ink); caret-color: var(--ink); margin: 0; padding: 12px 12px 12px 8px; font: 13px/var(--lh) var(--code); tab-size: 2; white-space: pre; overflow: auto; }
 #create { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--muted); background: var(--editor); font-size: 15px; }
+#solution { position: absolute; inset: 0; z-index: 4; overflow: auto; background: var(--editor); }
+#solution .solution-note { position: sticky; top: 0; padding: 8px 12px; font-size: 13px; color: var(--muted); background: var(--editor); border-bottom: 1px solid var(--line); }
+#solution pre { margin: 0; padding: 12px; font: 13px/var(--lh) var(--code); white-space: pre; color: var(--ink); }
+#btn-solution[aria-pressed="true"] { border-color: var(--ink); }
 #create button { height: 44px; padding: 0 20px; font-size: 15px; }
 #results { flex: 1 1 45%; min-height: 120px; overflow: auto; padding: 12px 16px 24px; border-top: 1px solid var(--line); }
 #results .summary { margin-bottom: 12px; }

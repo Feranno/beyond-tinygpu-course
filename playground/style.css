@@ -140,7 +140,7 @@ details.log pre, details.detail pre { line-height: 1.5; background: var(--editor
 .ladder { flex: none; padding: 12px 16px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .ladder .steps { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 4px; }
 .ladder .step { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow: hidden; background: none; border: 0; padding: 0; text-align: left; cursor: default; }
-.ladder .step.open { cursor: pointer; }
+.ladder .step { cursor: pointer; }
 .ladder .bar { display: block; width: 100%; height: 6px; background: var(--line); }
 .ladder .step.done .bar { background: var(--pass); }
 .ladder .step.now .bar { background: var(--warn); }
@@ -169,6 +169,10 @@ details.log pre, details.detail pre { line-height: 1.5; background: var(--editor
 .feedback.muted { color: var(--muted); }
 .feedback.right { color: var(--pass); }
 .feedback.wrong { color: var(--warn); }
+.endstate { margin: 12px 0 20px; }
+.endstate summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; padding: 4px 0; }
+.endstate img.end { width: 100%; display: block; margin: 10px 0 4px; border: 1px solid var(--line); background: #fff; }
+.endstate p { font-size: 13px; margin: 4px 0 0; color: var(--muted); }
 .locked-note { color: var(--muted); border: 1px dashed var(--line); padding: 16px; margin: 16px 0; }
 
 /* editor */

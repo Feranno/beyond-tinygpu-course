@@ -82,7 +82,6 @@ const firstOpenPart = (s) => {
   const k = s.done_parts.indexOf(false);
   return k < 0 ? s.parts.length : k + 1;        // past the end when the step is complete
 };
-const qKey = (s, n) => `svos:q:${s}_${n}`;
 
 async function loadState(keepView) {
   S.st = await api("/api/sandbox");
@@ -99,7 +98,7 @@ function renderLadder() {
   steps.forEach((s, k) => {
     const cls = [s.complete ? "done" : s.id === S.st.current ? "now" : "", s.unlocked ? "open" : "", s.id === S.step ? "viewing" : ""].join(" ");
     const label = `Step ${k + 1}: ${s.title}. ${s.complete ? "Done." : s.id === S.st.current ? "You are here." : s.unlocked ? "" : "Locked."}`;
-    h += `<button class="step ${cls}" data-step="${s.id}" ${s.unlocked ? "" : "disabled"} title="${esc(s.why)}" aria-label="${esc(label)}">
+    h += `<button class="step ${cls}" data-step="${s.id}" title="${esc(s.why)}" aria-label="${esc(label)}">
       <span class="bar"></span><span class="name">${k + 1} ${esc(s.short)}</span></button>`;
   });
   h += `</div>`;
@@ -136,40 +135,30 @@ $("#ladder").addEventListener("click", async (ev) => {
 
 // ------------------------------------------------------------ the lesson column
 
+// Begin with the end in mind: what the finished module is and where it sits in the GPU.
+// The pictures are drawn by sandbox/guide/end/gen.py. Steps 13-16 have none yet.
+const END = ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "mem_controller", "dcr", "scheduler", "dispatcher", "core", "gpu"];
+function endState(s, open) {
+  if (!END.includes(s.id)) return "";
+  const img = (f, alt) => `<a href="/end/${f}.svg" target="_blank" rel="noopener"><img class="end" src="/end/${f}.svg" alt="${esc(alt)}"></a>`;
+  const pics = (s.id === "alu" ? img("alu-matadd", "Your ALU running matadd: four threads add at the same clock") : "")
+    + img(s.id, `Where ${s.title} sits: the GPU, one core, then the finished module and its ports`);
+  return `<details class="endstate" ${open ? "open" : ""}><summary>The end state: ${esc(s.title)}</summary>${pics}
+    <p class="muted">Click a picture to open it full size.</p></details>`;
+}
+
 async function renderLesson() {
   const s = stepOf(S.step), el = $("#lesson");
   const k = S.st.steps.indexOf(s);
   if (!s.written) {
-    el.innerHTML = `<h1>${esc(s.title)}</h1><p>${esc(s.why)}</p>
-      <div class="locked-note">Written when you get here.</div>`;
+    el.innerHTML = `<h1>${esc(s.title)}</h1><p>${esc(s.why)}</p>${endState(s, true)}
+      <div class="locked-note">The lessons for this step are written when you get here.</div>`;
     return;
   }
   const p = s.parts.find((x) => x.n === S.part) || s.parts[s.parts.length - 1];
-  const picked = localStorage.getItem(qKey(s.id, p.n));
-  const q = p.question;
-  let h = `<div class="card"><div>${inline(q.ask)}</div><div class="choices">`;
-  for (const c of q.choices) {
-    const cls = picked === c ? (c === q.answer ? "picked right" : "picked") : "";
-    h += `<button class="${cls}" data-choice="${esc(c)}">${esc(c)}</button>`;
-  }
-  h += `</div>`;
-  if (picked) h += `<div class="feedback ${picked === q.answer ? "right" : "wrong"}">${inline(picked === q.answer ? q.right : q.wrong)}</div>`;
-  else h += `<div class="feedback muted">Answer to open the lesson.</div>`;
-  h += `</div>`;
-  if (picked) {
-    const g = await api(`/api/sandbox/guide?step=${s.id}&part=${p.n}`);
-    h += md(g.text);
-  }
-  el.innerHTML = h;
+  const g = await api(`/api/sandbox/guide?step=${s.id}&part=${p.n}`);
+  el.innerHTML = endState(s, p.n === 1) + md(g.text);
 }
-
-$("#lesson").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-choice]");
-  if (!b) return;
-  localStorage.setItem(qKey(S.step, S.part), b.dataset.choice);
-  const top = $("#lesson").scrollTop;
-  renderLesson().then(() => { $("#lesson").scrollTop = top; });
-});
 
 // ------------------------------------------------------------ editor
 

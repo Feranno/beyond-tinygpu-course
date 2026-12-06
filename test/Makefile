@@ -7,7 +7,9 @@ SIM          ?= icarus
 TOPLEVEL_LANG = verilog
 DUT          ?= alu
 
-RTL_DIR := $(abspath ../rtl)
+# RTL=../solutions/rtl tests the worked solutions instead of your rtl/.
+RTL     ?= ../rtl
+RTL_DIR := $(abspath $(RTL))
 
 # Each test compiles only the module under test plus the modules it places
 # inside itself, so a half-finished exercise can't break other tests.

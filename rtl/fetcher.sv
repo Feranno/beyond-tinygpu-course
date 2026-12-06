@@ -22,33 +22,6 @@ module fetcher
   output logic [PROGRAM_BITS-1:0]      instruction       // to the decoder
 );
 
-  always_ff @(posedge clk) begin
-    if (reset) begin
-      fetcher_state    <= FETCH_IDLE;
-      mem_read_valid   <= 1'b0;
-      mem_read_address <= '0;
-      instruction      <= '0;
-    end else begin
-      case (fetcher_state)
-        FETCH_IDLE:
-          if (fetch) begin
-            mem_read_valid   <= 1'b1;
-            mem_read_address <= current_pc;
-            fetcher_state    <= FETCH_FETCHING;
-          end
-        FETCH_FETCHING:
-          if (mem_read_ready) begin
-            mem_read_valid <= 1'b0;
-            instruction    <= mem_read_data;
-            fetcher_state  <= FETCH_FETCHED;
-          end
-        FETCH_FETCHED:
-          if (decode)
-            fetcher_state <= FETCH_IDLE;
-        default:
-          fetcher_state <= FETCH_IDLE;
-      endcase
-    end
-  end
+  // Your code here.
 
 endmodule

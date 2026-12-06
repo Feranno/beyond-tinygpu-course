@@ -65,8 +65,6 @@ module registers
   
   // Steps 2-5: one always_ff @(posedge clk) block.
   always_ff @(posedge clk) begin
-    
-    
   //   2. if (reset): all registers to 0, then R14 and R15, then both outputs
     if (reset) 
       for (int i = 0; i <= 13; i++) begin
@@ -76,6 +74,7 @@ module registers
       mem[NUM_REGS-3] <= DATA_BITS'(THREAD_ID);
       
   //   3. else if (enable): reads when request is high
+  else if (enable) 
   //   4.                   R13 <= block_id every clock
   //   5.                   write when update && reg_write_enable && rd_addr below R13
 

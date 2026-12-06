@@ -3,5 +3,5 @@ test/results.xml
 __pycache__/
 *.vcd
 *.fst
-lessons/**/sim_build/
-lessons/**/results.xml
+sandbox/sim_build/
+sandbox/results.xml

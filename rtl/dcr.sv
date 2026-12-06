@@ -10,11 +10,6 @@ module dcr #(
   output logic [DATA_BITS-1:0] thread_count       // to the dispatcher
 );
 
-  always_ff @(posedge clk) begin
-    if (reset)
-      thread_count <= '0;
-    else if (write_enable)
-      thread_count <= write_data;
-  end
+  // Your code here.
 
 endmodule

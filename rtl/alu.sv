@@ -21,36 +21,6 @@ module alu
   output logic [DATA_BITS-1:0] alu_out      // stored result (or NZP flags after CMP)
 );
 
-  logic [DATA_BITS-1:0] arith;
-  logic [2:0]           nzp;
-
-  // Combinational datapath. All results wrap to DATA_BITS (unsigned).
-  always_comb begin
-    unique case (alu_op)
-      ALU_ADD: arith = rs + rt;
-      ALU_SUB: arith = rs - rt;
-      ALU_MUL: arith = rs * rt;  // low DATA_BITS of the product
-      // Divide by zero returns all ones (same convention as RISC-V),
-      // so a bad kernel gives a recognisable value instead of X.
-      ALU_DIV: arith = (rt == '0) ? '1 : rs / rt;
-      default: arith = '0;
-    endcase
-
-    // Unsigned compare. Exactly one bit is set.
-    nzp        = '0;
-    nzp[NZP_N] = rs <  rt;
-    nzp[NZP_Z] = rs == rt;
-    nzp[NZP_P] = rs >  rt;
-  end
-
-  // Register the result only when this thread is active and the core
-  // says it's time to execute.
-  always_ff @(posedge clk) begin
-    if (reset) begin
-      alu_out <= '0;
-    end else if (enable && execute) begin
-      alu_out <= alu_cmp ? DATA_BITS'(nzp) : arith;
-    end
-  end
+  // Your code here.
 
 endmodule

@@ -1,0 +1,226 @@
+{
+  "goal": {
+    "kernel": "matadd",
+    "what": "Steps 1–12: your GPU runs matadd (C = A + B, 8 numbers, 2 cores × 4 threads). That's where tiny-gpu stops. Steps 13–16 make it faster, and you measure each one in clock cycles.",
+    "a": "0 1 2 3 4 5 6 7",
+    "b": "0 1 2 3 4 5 6 7",
+    "c": "0 2 4 6 8 10 12 14"
+  },
+  "steps": [
+    {
+      "id": "alu",
+      "file": "alu.sv",
+      "title": "ALU",
+      "short": "alu",
+      "why": "The calculator. Every thread gets its own one.",
+      "parts": [
+        {
+          "n": 1,
+          "title": "A circuit that adds",
+          "guide": "guide/alu-1.md",
+          "question": {
+            "ask": "Your adder has 8 output wires. You feed it rs = 200 and rt = 100. What number comes out?",
+            "choices": [
+              "300",
+              "44",
+              "255",
+              "100"
+            ],
+            "answer": "44",
+            "right": "Yes. 300 needs 9 bits, but you only have 8 wires. The 9th bit (worth 256) falls off, leaving 300 − 256 = 44. This is called wrapping around.",
+            "wrong": "Not quite. How big a number can 8 wires hold? Each wire is a bit; 8 bits count from 0 to 255. What happens to the part that doesn't fit?"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Choosing what to calculate",
+          "guide": "guide/alu-2.md",
+          "question": {
+            "ask": "op = 11 means DIV. rs = 9 and rt = 0. The README says what a divide by zero gives. What comes out on 8 wires?",
+            "choices": [
+              "0",
+              "9",
+              "255",
+              "x (unknown)"
+            ],
+            "answer": "255",
+            "right": "Yes. The README says DIV by 0 gives all ones. Eight 1s is 1111_1111 in binary, which is 255.",
+            "wrong": "Not quite. Look at the DIV line in the README's ISA table: “all ones if rt = 0”. What number is eight 1s?"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Comparing two numbers",
+          "guide": "guide/alu-3.md",
+          "question": {
+            "ask": "CMP with rs = 3 and rt = 200. Which of N (rs < rt), Z (rs == rt), P (rs > rt) is 1?",
+            "choices": [
+              "N",
+              "Z",
+              "P"
+            ],
+            "answer": "N",
+            "right": "Yes. The README says arithmetic is unsigned, so 200 is just 200, and 3 < 200.",
+            "wrong": "Not quite. If you read 200 as a signed 8-bit number it becomes −56, and then 3 > −56. But the README says comparisons are unsigned: no negative numbers. Is 3 less than 200?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "registers",
+      "file": "registers.sv",
+      "title": "Registers",
+      "short": "registers",
+      "why": "Each thread's 16 small memory boxes, including three that tell it who it is.",
+      "parts": [
+        {
+          "n": 1,
+          "title": "Remembering one number",
+          "guide": "guide/registers-1.md",
+          "question": {
+            "ask": "On one clock tick, reset = 1 and write_en = 1 with write_data = 42. What does the register hold after the tick?",
+            "choices": [
+              "42",
+              "0",
+              "x (unknown)"
+            ],
+            "answer": "0",
+            "right": "Yes. Reset always wins. Whatever else is asked for on that tick, reset puts the register back to 0.",
+            "wrong": "Not quite. Think of reset as the emergency stop button: when it's pressed, nothing else counts."
+          }
+        },
+        {
+          "n": 2,
+          "title": "Sixteen boxes, picked by number",
+          "guide": "guide/registers-2.md",
+          "question": {
+            "ask": "You write 7 into R3 on one tick. On the next tick, with no write, you set rs = 3 and rt = 3. What do rs_data and rt_data show?",
+            "choices": [
+              "7 and 7",
+              "7 and 0",
+              "3 and 3"
+            ],
+            "answer": "7 and 7",
+            "right": "Yes. rs and rt are just two windows into the same 16 boxes. Both can look at R3 at once.",
+            "wrong": "Not quite. rs and rt are addresses: they say which box to look into. What is inside box 3?"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Registers that know which thread they are",
+          "guide": "guide/registers-3.md",
+          "question": {
+            "ask": "Thread 2 of block 1 (with 4 threads per block) runs ADD R0, R15, R13. What ends up in R0?",
+            "choices": [
+              "2",
+              "3",
+              "6",
+              "5"
+            ],
+            "answer": "3",
+            "right": "Yes. R15 = threadIdx = 2 and R13 = blockIdx = 1, so R0 = 2 + 1 = 3.",
+            "wrong": "Not quite. Look at the README's Registers section: which of R13, R14, R15 holds the thread number, and which holds the block number?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "decoder",
+      "file": "decoder.sv",
+      "title": "Decoder",
+      "short": "decoder",
+      "why": "Reads a 16-bit instruction and says what to do."
+    },
+    {
+      "id": "pc",
+      "file": "pc.sv",
+      "title": "PC and NZP",
+      "short": "pc",
+      "why": "Which instruction is next, and whether to jump."
+    },
+    {
+      "id": "lsu",
+      "file": "lsu.sv",
+      "title": "LSU",
+      "short": "lsu",
+      "why": "Loads and stores: asks memory, then waits."
+    },
+    {
+      "id": "fetcher",
+      "file": "fetcher.sv",
+      "title": "Fetcher",
+      "short": "fetcher",
+      "why": "Gets the next instruction from program memory."
+    },
+    {
+      "id": "mem_controller",
+      "file": "mem_controller.sv",
+      "title": "Memory controller",
+      "short": "mem ctl",
+      "why": "Many threads, few memory ports: takes turns."
+    },
+    {
+      "id": "dcr",
+      "file": "dcr.sv",
+      "title": "Device control register",
+      "short": "dcr",
+      "why": "How many threads to launch."
+    },
+    {
+      "id": "scheduler",
+      "file": "scheduler.sv",
+      "title": "Scheduler",
+      "short": "scheduler",
+      "why": "Steps a core through fetch, decode, request, wait, execute, update."
+    },
+    {
+      "id": "dispatcher",
+      "file": "dispatcher.sv",
+      "title": "Dispatcher",
+      "short": "dispatcher",
+      "why": "Hands out blocks of threads to cores."
+    },
+    {
+      "id": "core",
+      "file": "core.sv",
+      "title": "Core",
+      "short": "core",
+      "why": "Wires one scheduler to 4 threads' worth of parts."
+    },
+    {
+      "id": "gpu",
+      "file": "gpu.sv",
+      "title": "GPU",
+      "short": "gpu",
+      "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count."
+    },
+    {
+      "id": "warps",
+      "file": "warps.sv",
+      "title": "Warp scheduling",
+      "short": "warps",
+      "why": "Beyond tinygpu. A core holds several groups of threads (warps). While one waits ~100 cycles for memory, another runs. Measure: cycles for matadd, before vs after."
+    },
+    {
+      "id": "pipeline",
+      "file": "pipeline.sv",
+      "title": "Pipelining",
+      "short": "pipeline",
+      "why": "Beyond tinygpu. Fetch the next instruction while this one executes, instead of 6 stages one at a time. Measure: cycles per instruction."
+    },
+    {
+      "id": "cache",
+      "file": "cache.sv",
+      "title": "Cache",
+      "short": "cache",
+      "why": "Beyond tinygpu. Keep recently used data close, so a repeat load takes 1 cycle instead of a trip to memory. Measure: cycles for matmul, which reads each number twice."
+    },
+    {
+      "id": "divergence",
+      "file": "divergence.sv",
+      "title": "Branch divergence",
+      "short": "diverge",
+      "why": "Beyond tinygpu. When threads in a warp disagree at a branch, run one side with some threads masked off, then the other. Measure: a kernel with if/else gives the right answer at all."
+    }
+  ]
+}

@@ -100,6 +100,10 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 name, ctype = STATIC[path]
                 return self.send((HERE / name).read_bytes(), ctype=ctype + "; charset=utf-8")
+            if path.startswith("/end/") and path.endswith((".svg", ".html")):
+                f = (HERE.parent / "sandbox/guide" / path.lstrip("/")).resolve()
+                if f.is_file() and (HERE.parent / "sandbox/guide/end") in f.parents:
+                    return self.send(f.read_bytes(), ctype="image/svg+xml" if f.suffix == ".svg" else "text/html; charset=utf-8")
             if path == "/api/sandbox":
                 return self.send({**sandbox.state(), "toolchain": TOOLCHAIN})
             out = sandbox.get(path, q)

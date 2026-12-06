@@ -130,28 +130,28 @@
       "file": "warps.sv",
       "title": "Warp scheduling",
       "short": "warps",
-      "why": "Beyond tinygpu. A core holds several groups of threads (warps). While one waits ~100 cycles for memory, another runs. Measure: cycles for matadd, before vs after."
+      "why": "Beyond tinygpu. A core holds several groups of threads (warps) that take turns in its stages, so while one decodes or waits another uses the ALUs. Measure: clocks, before vs after (the ball: 4,960 → 1,753 with 4 warps)."
     },
     {
       "id": "pipeline",
       "file": "pipeline.sv",
       "title": "Pipelining",
       "short": "pipeline",
-      "why": "Beyond tinygpu. Fetch the next instruction while this one executes, instead of 6 stages one at a time. Measure: cycles per instruction."
+      "why": "Beyond tinygpu. Fetch the next instruction while this one runs, instead of one stage at a time. Measure: clocks between instruction starts (the ball: 7 → 5) and in total (6,372 → 4,960)."
     },
     {
       "id": "cache",
       "file": "cache.sv",
       "title": "Cache",
       "short": "cache",
-      "why": "Beyond tinygpu. Keep recently used data close, so a repeat load takes 1 cycle instead of a trip to memory. Measure: cycles for matmul, which reads each number twice."
+      "why": "Beyond tinygpu. Keep each instruction in a small cache next to the core after its first fetch, so a repeat fetch takes 2 clocks instead of a trip to program memory. Measure: clocks, before vs after (the ball: 20,258 → 6,372)."
     },
     {
       "id": "divergence",
       "file": "divergence.sv",
       "title": "Branch divergence",
       "short": "diverge",
-      "why": "Beyond tinygpu. When threads in a warp disagree at a branch, run one side with some threads masked off, then the other. Measure: a kernel with if/else gives the right answer at all."
+      "why": "Beyond tinygpu. Each thread gets its own PC; when threads disagree at a branch, the core runs one side with the others masked off, then the other. Measure: wrong outputs (the ball: 46 of 256 → 0) and what it costs in clocks."
     }
   ]
 }

@@ -224,7 +224,72 @@ def matadd():
     s.save("alu-matadd.svg")
 
 
+# Steps 13-16 change *when* things happen, not which boxes exist, so their end state is a
+# before/after timeline. Widths show the shape of the change; they are not measurements.
+def timeline(mid, title, sub, before, after, foot, where):
+    s = S(1200, 600, f"The end state: {title}", sub)
+    X0 = 210                  # left edge of the time axis
+    U = 880 / max(sum(n for n, _, _ in segs) for _, segs in before + after)   # pixels per clock
+
+    def row(y, label, segs):
+        s.t(X0 - 14, y + 24, label, 13, "end")
+        x = X0
+        segs = [(n, k, lab if n * U >= 7.5 * len(lab) + 8 else "") for n, k, lab in segs]
+        for n, k, lab in segs:
+            w = n * U
+            if k == "gap": s.line([(x, y + 19), (x + w, y + 19)], FAINT, True)
+            else: s.r(x, y + 4, w, 30, k, lab, 12)
+            x += w
+        return round(x, 1)
+
+    for (head, rows, y0) in [("Before (tiny-gpu)", before, 110), ("After (your step)", after, 110 + 30 + 46 * len(before) + 30)]:
+        s.t(32, y0 + 4, head, 15, bold=True)
+        ends = [row(y0 + 14 + i * 46, l, segs) for i, (l, segs) in enumerate(rows)]
+        end = max(ends)
+        s.line([(end, y0 + 10), (end, y0 + 14 + 46 * len(rows))], "#b85450")
+        s.t(end + 6, y0 + 24, "done", 12, fill="#b85450")
+    yb = 110 + 30 + 46 * len(before) + 30 + 30 + 46 * len(after) + 20
+    s.line([(X0, yb), (1160, yb)], "#999"); s.a(1150, yb, 1162, yb, "#999")
+    s.t(1160, yb + 18, "time (clocks)", 12, "end", fill=MUTE)
+    s.t(32, yb + 50, where, 14, fill=MUTE)
+    s.t(32, yb + 78, foot, 15)
+    legend(s, yb + 120)
+    s.line([(980, yb + 115), (1010, yb + 115)], FAINT, True); s.t(1020, yb + 120, "waiting", 13)
+    s.h = yb + 140
+    s.save(f"{mid}.svg")
+
+
+def beyond():
+    I = lambda lab="": (6, "cmp", lab)           # one instruction through the six stages
+    W = lambda n=40: (n, "gap", "")               # waiting on memory
+    L = lambda: (4, "mem", "LDR")
+    timeline("warps", "Warp scheduling", "While one group of threads waits on memory, another runs",
+        [("warp 0", [I(), L(), W(), I("ADD"), I()]), ("warp 1", [(66, "gap", ""), L(), W(), I("ADD"), I()])],
+        [("warp 0", [I(), L(), W(), I("ADD"), I()]), ("warp 1", [(10, "gap", ""), I(), L(), W(), I("ADD"), I()])],
+        "Measure it: matadd's clock count before and after. The wait is still there; the core just stops sitting in it.",
+        "Where: the scheduler keeps one PC per warp and picks a ready warp each time; each warp has its own registers.")
+    timeline("pipeline", "Pipelining", "Start the next instruction before this one finishes",
+        [("instr 1", [(6, "cmp", "F D R W E U")]), ("instr 2", [(6, "gap", ""), (6, "cmp", "F D R W E U")]),
+         ("instr 3", [(12, "gap", ""), (6, "cmp", "F D R W E U")])],
+        [("instr 1", [(6, "cmp", "F D R W E U")]), ("instr 2", [(1, "gap", ""), (6, "cmp", "F D R W E U")]),
+         ("instr 3", [(2, "gap", ""), (6, "cmp", "F D R W E U")])],
+        "Measure it: clocks per instruction, from 6 toward 1. Then fix what breaks: an instruction that needs the one before it.",
+        "Where: the scheduler; each stage gets a register between it and the next, so six instructions are in flight.")
+    timeline("cache", "Cache", "The second load of the same number comes from next door, not from memory",
+        [("1st load of A[i]", [L(), W(), I()]), ("2nd load of A[i]", [(50, "gap", ""), L(), W(), I()])],
+        [("1st load of A[i]", [L(), W(), I()]), ("2nd load of A[i]", [(50, "gap", ""), (1, "sto", ""), I()])],
+        "Measure it: matmul's clock count, since matmul reads every number more than once. Check the output is unchanged.",
+        "Where: a cache between each core's LSUs and the data memory controller: a hit answers in 1 clock.")
+    timeline("divergence", "Branch divergence", "Threads that disagree at an if/else both get the right answer",
+        [("threads 0-1 (if)", [I("CMP"), I("BR"), I("if"), I()]), ("threads 2-3 (else)", [I("CMP"), I("BR"), (6, "off", "if (wrong)"), I()])],
+        [("threads 0-1 (if)", [I("CMP"), I("BR"), I("if"), (6, "gap", ""), I()]),
+         ("threads 2-3 (else)", [I("CMP"), I("BR"), (6, "gap", ""), I("else"), I()])],
+        "Measure it: a kernel with if/else gives the right answer at all. It costs both sides' clocks, run one after the other.",
+        "Where: the scheduler keeps an active mask; masked-off threads skip register writes and stores until the paths rejoin.")
+
+
 if __name__ == "__main__":
     for m in M: zoom(m)
     matadd()
-    print("wrote", len(M) + 1, "pictures")
+    beyond()
+    print("wrote", len(M) + 5, "pictures")

@@ -5,3 +5,4 @@ __pycache__/
 *.fst
 sandbox/sim_build/
 sandbox/results.xml
+web/dist/

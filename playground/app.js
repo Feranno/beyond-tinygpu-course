@@ -136,8 +136,9 @@ $("#ladder").addEventListener("click", async (ev) => {
 // ------------------------------------------------------------ the lesson column
 
 // Begin with the end in mind: what the finished module is and where it sits in the GPU.
-// The pictures are drawn by sandbox/guide/end/gen.py. Steps 13-16 have none yet.
-const END = ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "mem_controller", "dcr", "scheduler", "dispatcher", "core", "gpu"];
+// The pictures are drawn by sandbox/guide/end/gen.py.
+const END = ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "mem_controller", "dcr", "scheduler", "dispatcher", "core", "gpu",
+  "warps", "pipeline", "cache", "divergence"];
 function endState(s, open) {
   if (!END.includes(s.id)) return "";
   const img = (f, alt) => `<a href="/end/${f}.svg" target="_blank" rel="noopener"><img class="end" src="/end/${f}.svg" alt="${esc(alt)}"></a>`;

@@ -1,80 +1,92 @@
-# Sandbox: your own GPU, one step at a time
+# Sandbox: build a GPU yourself, one tested step at a time
 
-Everything in this folder that ends in `.sv` is yours: you write every line.
-Open it with `make playground`. It starts on the **One step** page: 16 steps,
-from the ALU up to a GPU that runs `matadd` (steps 1–12, tiny-gpu), then
-warps, pipelining, an instruction cache and branch divergence (steps 13–16).
+You write a small GPU in SystemVerilog (a language for describing circuits), one
+module at a time. A page in your browser runs real tests on your code and tells you
+what's wrong. It's for programmers who want to learn how a GPU works by building
+one; you don't need hardware experience.
 
-## 1. Start from the finished picture
+After a short setup (below), `make playground` opens it. Lessons are written for steps 1–2
+so far; every step already has a diagram of the finished part and a worked answer.
 
-![The camera moves across the 16-step ladder, the ALU running matadd, the zoom from GPU to core to module, then the editor](media/end-state.gif)
+![A 1-bit result fails two tests, the result is widened to 8 bits, and both tests pass](media/fail-fix-pass.gif)
 
-Every step, locked or not, opens with its end state: what the module does inside
-the GPU, and where it sits. Look at it before you write a port.
+*Step 1: the ALU, the part that does the arithmetic. The test explains the failure:
+"2 + 3 should be 5, but result is 1." Widen `result` to 8 bits and both tests pass.*
 
-<table>
-  <tr>
-    <td width="50%"><img src="media/matadd.jpg" alt="Four ALUs, one per thread, each adding its pair for matadd on the same clock"></td>
-    <td width="50%"><img src="media/where-it-sits.jpg" alt="The GPU, core 0 inside it, then module alu with every port"></td>
-  </tr>
-  <tr>
-    <td><b>The job.</b> One <code>ADD</code> reaches four threads on the same clock. Data memory ends as <code>C = 0 2 4 6 8 10 12 14</code>.</td>
-    <td><b>The place.</b> GPU, then core 0, then <code>module alu</code>, with every port and where it comes from.</td>
-  </tr>
-</table>
+## Quick start
 
-## 2. The tests decide, and tell you why
+On Linux or macOS:
 
-![Typing the ALU: a trailing comma flagged while typing, a 1-bit output failing two tests, then a pass that opens part 2](media/tests.gif)
+```sh
+git clone https://github.com/Feranno/beyond-tinygpu && cd beyond-tinygpu
+sudo apt install iverilog   # the simulator (macOS: brew install icarus-verilog)
+pip install cocotb          # the Python test runner (a .venv in the repo is used if present)
+make playground             # opens http://127.0.0.1:8765 in your browser
+```
 
-Each part adds one idea. A typo is flagged while you type. A wrong circuit fails a
-real Icarus Verilog + cocotb test, which gives the numbers and the likely cause.
-A pass opens the next part, and every run re-checks the parts before it.
+The page opens on step 1, the ALU. Your code goes in `sandbox/alu.sv`; the page
+saves it there.
 
-<table>
-  <tr>
-    <td width="50%"><img src="media/lint.jpg" alt="Line 4 flagged while typing: superfluous comma in port declaration list"></td>
-    <td width="50%"><img src="media/tests-fail.jpg" alt="Two failing tests: 2 + 3 should be 5 but result is 1; should wrap to 44 but it is 0"></td>
-  </tr>
-  <tr>
-    <td><b>While typing.</b> The comma after the last port is caught before any run.</td>
-    <td><b>After a run.</b> A 1-bit <code>result</code>: "should wrap to 44, but it is 0. Are rs, rt and result all [7:0]?"</td>
-  </tr>
-</table>
+## Every step starts with the finished part
 
-## 3. A solution on every step, used last
+![Four ALUs, one per thread, each adding its own pair of numbers on the same clock](media/end-state-alu.png)
 
-![Opening Solution on the decoder, LSU, scheduler, GPU, pipelining and cache steps](media/solutions.gif)
+*Before you write anything, you see the part at work. A GPU runs the same program as
+many threads, each on its own numbers. Here four threads' ALUs add four pairs at once:
+part of `matadd`, the small test program that adds two lists of 8 numbers.*
 
-Steps 1–2 show answers written for their lessons. Steps 3–16 show the finished
-module from [`../solutions/rtl/`](../solutions/rtl/): `sm.sv` for warps,
-pipelining and divergence, and `icache.sv` for the cache. They're complete
-answers, not hints, so open one after your tests pass, or when you're stuck on one port.
+## The tests decide when you move on
 
-<table>
-  <tr>
-    <td width="50%"><img src="media/solution-lsu.jpg" alt="The LSU step's solution: solutions/rtl/lsu.sv over the editor"></td>
-    <td width="50%"><img src="media/solution-pipeline.jpg" alt="The pipelining step: its before and after clock chart, and sm.sv open beside it"></td>
-  </tr>
-  <tr>
-    <td><b>Step 5, LSU.</b> The note says where the code comes from and that your file is unchanged.</td>
-    <td><b>Step 14, pipelining.</b> 6,372 → 4,960 clocks on the left; the <code>PIPELINE</code> switch of <code>sm.sv</code> on the right.</td>
-  </tr>
-</table>
+Each step is split into short parts (three for the ALU). Press **Run tests** (or ⌘↵) and the page compiles
+your file with Icarus Verilog and tests it with cocotb, in about a second. A failure
+says what went wrong in numbers. A pass unlocks the next part, and every run checks
+the earlier parts again.
 
-Lessons and per-part tests exist for steps 1–2 so far. Steps 3–16 have their
-pictures and finished code; their lessons are written when you get there.
+## Stuck? Every step has an answer
 
-## What's here
+The **Solution** button shows working code over your editor without changing your
+file. Open it after you pass, or when one detail has you stuck: it's the whole
+answer, not a hint.
 
-- `course.json`: the 16 steps in build order. Steps with lessons are split into parts.
-- `guide/`: the lesson for each part, and `guide/end/`, the end-state pictures.
-- `tests/`: one test file per part. A run checks every part up to the one you're on.
-- `solutions/`: the per-part answers for the steps that have lessons.
-- `progress.json`: which parts pass. The playground updates it after each run.
+## The 16 steps
+
+Steps 1–12 rebuild [tiny-gpu](https://github.com/adam-maj/tiny-gpu), a small
+open-source teaching GPU. At step 12 yours adds two lists of 8 numbers on 2 cores.
+Steps 13–16 make it faster, and you count the clock cycles before and after.
+
+| # | Step | What it does | Lessons |
+|---|---|---|---|
+| 1 | ALU | Adds, subtracts, multiplies, divides, compares. One per thread. | yes |
+| 2 | Registers | Each thread's 16 small memory slots. | yes |
+| 3 | Decoder | Reads a 16-bit instruction and says what to do. | |
+| 4 | PC (program counter) | Picks the next instruction, and when to jump. | |
+| 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. | |
+| 6 | Fetcher | Gets the next instruction from program memory. | |
+| 7 | Memory controller | Lets many threads share a few memory ports. | |
+| 8 | DCR (device control register) | Holds how many threads to launch. | |
+| 9 | Scheduler | Steps a core through each instruction's stages. | |
+| 10 | Dispatcher | Hands groups of threads to the cores. | |
+| 11 | Core | Wires one scheduler to four threads. | |
+| 12 | GPU | Two cores and memory. Runs the 8-number add. | |
+| 13 | Warps | Several groups of threads take turns, so the ALUs stay busy. | |
+| 14 | Pipelining | Fetches the next instruction while this one runs. | |
+| 15 | Cache | Keeps instructions next to the core. | |
+| 16 | Divergence | Lets threads take different sides of a branch. | |
+
+Steps 3–16 have their finished-part picture and their answer, but no lessons yet.
+Their lessons are written when you get there.
+
+## Reference
+
+- `course.json`: the steps and their parts, in order.
+- `guide/`: the lessons; `guide/end/`: the finished-part pictures.
+- `tests/`: one test file per part.
+- `solutions/`: answers for steps 1–2. Steps 3–16 use the finished modules in
+  the repository's [`solutions/rtl/`](../solutions/rtl/) folder.
+- `progress.json`: which parts pass. The page updates it.
 - `media/`: the pictures in this README.
 
-From a terminal, the same tests:
+The same tests from a terminal:
 
 ```sh
 make -C sandbox sim TASK=alu TESTS=alu_1,alu_2

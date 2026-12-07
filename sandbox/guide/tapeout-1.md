@@ -41,7 +41,7 @@ Your GPU's ports don't fit that. Its program memory alone is 256 × 16 bits, and
 1. Keeps memory **off** the chip. The **host** (the small microcontroller on the Tiny Tapeout demo board, or the test) holds program and data memory, and answers the GPU's requests through the pins, one byte at a time. That's part 2.
 2. Shrinks the GPU: **1 core** of 4 threads instead of 2, and one memory channel of each kind. `matadd`'s 8 threads still run: 2 blocks, one after the other on the same core.
 
-Why not put the memory on the chip? 256 × 16 + 256 × 8 = 6,144 bits. Each bit is a flip-flop of about 20 µm², plus the circuits to pick one out: more silicon than the whole GPU. Real GPUs face the same trade: memory sits off the chip and the bus between them is the bottleneck.
+Why not put the memory on the chip? 256 × 16 + 256 × 8 = 6,144 bits. Each bit is a flip-flop of about 21 µm², so that's about 130,000 µm² before the circuits that pick one out. The whole one-core GPU synthesizes to about 64,000 µm²: 5,385 cells, 1,027 of them flip-flops. The memory alone would be twice the GPU. Real GPUs face the same trade: memory sits off the chip and the bus between them is the bottleneck.
 
 ## New words
 

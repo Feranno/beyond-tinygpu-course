@@ -50,6 +50,22 @@ Every push to that branch runs GitHub Actions:
 
 The run's summary shows the **cell count** and the **utilization**: how full the tiles are. Download the `tt_submission` artifact for the `.gds`, and draw it with `python3 tools/render_gds.py tt_um_beyond_tinygpu.gds chip.png` (needs `pip install pillow numpy`), or open it in KLayout.
 
+## What the first build said
+
+The worked answer has been through this, and the end state above shows the chip it made. What happened:
+
+| Try | Size | What the log said |
+|---|---|---|
+| 1 | 2x2 tiles, 335 × 226 µm | Synthesis: 5,385 cells, 63,900 µm². Placement: `[GPL-0301] Utilization 103.468 % exceeds 100%`. Too full. |
+| 2 | 3x2 tiles, 509 × 226 µm | Flow complete in about 25 minutes. |
+
+The 3x2 chip, from the run's `metrics.csv`:
+
+- **8,798 cells**: the 5,385 from synthesis plus about 3,400 the tools added. Most of those are buffers that strengthen long wires and delay paths that are too fast (`hold_buffer`: 934), and the clock tree (159 clock buffers for 1,027 flip-flops).
+- **76% full**, 249 mm of wire on metal 1 to 4, about 4 mW.
+- **Checks:** 0 shape-rule (DRC) errors; the layout matches the netlist (LVS); the gate-level test runs `matadd` and passes.
+- **Timing:** 7.2 ns to spare at 20 ns on a typical chip, so it would run at about 75 MHz. On a slow chip at 100 °C it misses 20 ns by 1.8 ns: about 45 MHz. `info.yaml` asks for 10 MHz, so that's fine.
+
 ## Reading the result
 
 - **Too full?** Placement fails, or the summary says utilization is over about 70%. Go up a size in `info.yaml` (2x2 → 3x2 → 4x2) or make the GPU smaller.

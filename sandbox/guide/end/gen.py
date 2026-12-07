@@ -371,7 +371,7 @@ def tapeout():
     s.t(380, y + 16, "+ clk, ena,", 12.5, "middle", fill=MUTE)
     s.t(380, y + 34, "rst_n (0 = reset)", 12.5, "middle", fill=MUTE)
     # chip
-    s.panel(480, 120, 588, 440, "tt_um_beyond_tinygpu (2x2 tiles, sky130)", "box")
+    s.panel(480, 120, 588, 440, "tt_um_beyond_tinygpu (3x2 tiles, sky130)", "box")
     s.r(500, 170, 150, 110, "ctl", "synchronizers\n2 flip-flops\neach + edge\ndetect", 13)
     s.r(500, 300, 150, 120, "ctl", "bridge\nIDLE PROG_LO\nPROG_HI DATA_RD\nWR_ADDR WR_DATA\nACK", 12.5)
     s.r(500, 440, 150, 50, "sto", "lo: low byte", 13)

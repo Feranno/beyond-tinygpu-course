@@ -27,7 +27,7 @@ Your code says **what** the GPU does. A chip needs **where**: where each transis
 
 Steps 2 to 7 run as one command, **LibreLane** (it used to be called OpenLane). The factory's rules come from the **PDK** (process design kit) for SkyWater's 130 nm process, **sky130**: the first one anybody could download for free, in 2020.
 
-The original tiny-gpu went through exactly this: its repository has the `.gds`. Its layout is 0.3 mm on a side, about 11,000 cells. Under a microscope it looks like the picture in the end state above: rows of cells, criss-crossed by metal.
+Your GPU has been through exactly this. The second picture in the end state above is the result: beyond-tinygpu's real layout, 0.51 × 0.23 mm, 8,798 cells and 249 mm of wire. Up close it's rows of cells, criss-crossed by metal. The original tiny-gpu went through the same tools; its layout is 0.3 mm on a side.
 
 ## Why a wrapper?
 

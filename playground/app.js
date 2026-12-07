@@ -144,7 +144,8 @@ function endState(s, open) {
   const img = (f, alt) => `<a href="/end/${f}.svg" target="_blank" rel="noopener"><img class="end" src="/end/${f}.svg" alt="${esc(alt)}"></a>`;
   const pics = (s.id === "alu" ? img("alu-matadd", "Your ALU running matadd: four threads add at the same clock") : "")
     + img(s.id, `Where ${s.title} sits: the GPU, one core, then the finished module and its ports`)
-    + (s.id === "tapeout" ? `<p><a href="/end/tapeout-flow.html" target="_blank" rel="noopener">From code to a chip, step by step, with the real tiny-gpu layout</a></p>` : "");
+    + (s.id === "tapeout" ? img("tapeout-chip", "The finished chip: beyond-tinygpu's real sky130 layout, whole and close up") : "")
+    + (s.id === "tapeout" ? `<p><a href="/end/tapeout-flow.html" target="_blank" rel="noopener">From code to a chip, step by step, with your finished chip</a></p>` : "");
   return `<details class="endstate" ${open ? "open" : ""}><summary>The end state: ${esc(s.title)}</summary>${pics}
     <p class="muted">Click a picture to open it full size.</p></details>`;
 }

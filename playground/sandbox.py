@@ -99,10 +99,29 @@ def create(sid):
     return {"content": p.read_text()}
 
 
+# Steps 13-16 have no file of their own in solutions/rtl: they are switches on sm.sv (plus icache.sv).
+BEYOND = {
+    "warps":      ("sm.sv",     "Warps are the WARPS parameter of sm.sv (WARPS = 4 in the measurements)."),
+    "pipeline":   ("sm.sv",     "Pipelining is the PIPELINE switch of sm.sv: look for pf_state, the prefetch."),
+    "cache":      ("icache.sv", "The cache itself. sm.sv uses it when ICACHE_LINES > 0."),
+    "divergence": ("sm.sv",     "Divergence is the DIVERGE switch of sm.sv: per-thread PCs and a mask."),
+}
+
+
 def solution(sid):
-    """The worked solution for a step (all of its parts), or None if there isn't one yet."""
-    p = BOX / "solutions" / file_path(sid).name
-    return {"content": p.read_text() if p.exists() else None}
+    """The worked solution for a step, or None if there isn't one.
+
+    First the per-part answer in sandbox/solutions (written to match the lessons),
+    else the complete module from solutions/rtl, which passes the repo's unit tests."""
+    name = file_path(sid).name
+    part = BOX / "solutions" / name
+    if part.exists():
+        return {"content": part.read_text(), "source": f"sandbox/solutions/{name}", "whole": False, "note": None}
+    name, note = BEYOND.get(sid, (name, None))
+    full = ROOT / "solutions" / "rtl" / name
+    if full.exists():
+        return {"content": full.read_text(), "source": f"solutions/rtl/{name}", "whole": True, "note": note}
+    return {"content": None}
 
 
 def read(sid):

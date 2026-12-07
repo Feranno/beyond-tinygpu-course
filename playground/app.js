@@ -188,7 +188,8 @@ function renderFileBar() {
 // The worked solution sits over the editor when toggled on; the file itself is never changed.
 async function loadSolution() {
   const s = stepOf(S.step), b = $("#btn-solution");
-  S.solution = (await api(`/api/sandbox/solution?step=${s.id}`)).content;
+  S.sol = await api(`/api/sandbox/solution?step=${s.id}`);
+  S.solution = S.sol.content;
   b.hidden = S.solution === null;
   showSolution(false);
 }
@@ -199,8 +200,10 @@ function showSolution(on) {
   $("#btn-solution").textContent = on ? "Hide solution" : "Solution";
   box.hidden = !on;
   if (on) {
-    box.querySelector(".solution-note").textContent =
-      `Worked solution: sandbox/solutions/${s.file}, all ${s.parts.length} parts. Read-only; your file is unchanged.`;
+    const o = S.sol;
+    box.querySelector(".solution-note").textContent = o.whole
+      ? `Complete module: ${o.source}, from the finished GPU in solutions/. It isn't split into this step's parts, and port names may differ from the lesson.${o.note ? " " + o.note : ""} Read-only; your file is unchanged.`
+      : `Worked solution: ${o.source}, all ${s.parts.length} parts. Read-only; your file is unchanged.`;
     box.querySelector("pre").textContent = S.solution;
   }
 }

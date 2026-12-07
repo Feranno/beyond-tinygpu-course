@@ -7,6 +7,8 @@
 //   DIVERGE       each thread keeps its own PC. The warp runs the lowest PC among its live threads;
 //                 threads at another PC are masked off (no register, memory or flag writes) and
 //                 catch up later. A thread leaves at RET; the warp is done when all have left.
+//   PIPELINE      while an instruction waits and executes, the warp fetches the next one (pc + 1).
+//                 If that is where the warp goes, it skips FETCH and decodes it straight away.
 // With all three off it behaves clock for clock like core.sv (checked on the nine programs).
 module sm
   import gpu_pkg::*;
@@ -19,6 +21,7 @@ module sm
   parameter int WARPS             = 1,
   parameter int ICACHE_LINES      = 0,
   parameter bit DIVERGE           = 0,
+  parameter bit PIPELINE          = 0,
   localparam int T                = THREADS_PER_BLOCK,
   localparam int COUNT_BITS       = $clog2(THREADS_PER_BLOCK) + 1,
   localparam int W_BITS           = WARPS > 1 ? $clog2(WARPS) : 1
@@ -108,9 +111,17 @@ module sm
     core_state_t                  core_state;
     fetcher_state_t               fetcher_state;
     logic [PROGRAM_ADDR_BITS-1:0] current_pc;
-    logic [PROGRAM_BITS-1:0]      instruction;
+    logic [PROGRAM_BITS-1:0]      instruction;          // the word this warp is running
     logic [T-1:0]                 lsu_busy, en, live, active;
     logic [T-1:0][PROGRAM_ADDR_BITS-1:0] next_pc, tpc;
+    logic [PROGRAM_BITS-1:0]      f_instr, ir;          // fetcher's word; the word being run (latched at DECODE)
+    logic                         fv, use_pf;
+    logic [PROGRAM_ADDR_BITS-1:0] fa;
+    // Prefetch (PIPELINE): pf_state 0 idle, 1 fetching pf_pc, 2 holding pf_instr for pf_pc.
+    logic [1:0]                   pf_state;
+    logic [PROGRAM_ADDR_BITS-1:0] pf_pc;
+    logic [PROGRAM_BITS-1:0]      pf_instr;
+    logic                         pf_valid;
 
     logic fetch_stage, decode_stage, request_stage, execute_stage, update_stage;
     assign fetch_stage   = (core_state == CORE_FETCH);
@@ -120,6 +131,9 @@ module sm
     assign update_stage  = (core_state == CORE_UPDATE);
     assign want_exec[w]  = (core_state == CORE_WAIT) && (lsu_busy == '0);
     assign in_exec[w]    = execute_stage;
+    assign instruction = decode_stage ? (use_pf ? pf_instr : f_instr) : ir;
+    assign f_valid[w]   = fv || pf_valid;
+    assign f_address[w] = pf_valid ? pf_pc : fa;
 
     logic [3:0]  rd_addr, rs_addr, rt_addr;
     logic [7:0]  immediate;
@@ -158,18 +172,36 @@ module sm
     always_ff @(posedge clk) begin
       if (wreset) begin
         core_state <= CORE_IDLE; current_pc <= '0; wdone <= 1'b0; live <= '0; tpc <= '0;
+        ir <= '0; use_pf <= 1'b0; pf_state <= 2'd0; pf_pc <= '0; pf_instr <= '0; pf_valid <= 1'b0;
       end else begin
+        // the prefetch's own handshake on the warp's instruction port
+        if (pf_state == 2'd1 && f_ready[w]) begin pf_valid <= 1'b0; pf_instr <= f_data[w]; pf_state <= 2'd2; end
         case (core_state)
           CORE_IDLE:    if (start[w]) begin core_state <= CORE_FETCH; live <= en; tpc <= '0; end
-          CORE_FETCH:   if (fetcher_state == FETCH_FETCHED) core_state <= CORE_DECODE;
-          CORE_DECODE:  core_state <= CORE_REQUEST;
-          CORE_REQUEST: core_state <= CORE_WAIT;
+          CORE_FETCH:
+            if (PIPELINE && pf_state == 2'd2 && pf_pc == current_pc) begin use_pf <= 1'b1; core_state <= CORE_DECODE; end
+            else if (PIPELINE && pf_state == 2'd2) pf_state <= 2'd0;            // fetched the wrong one: drop it
+            else if (fetcher_state == FETCH_FETCHED) begin use_pf <= 1'b0; core_state <= CORE_DECODE; end
+          CORE_DECODE: begin
+            ir <= instruction; core_state <= CORE_REQUEST;
+            if (use_pf) pf_state <= 2'd0;
+          end
+          CORE_REQUEST: begin
+            core_state <= CORE_WAIT;
+            if (PIPELINE && !ret && pf_state == 2'd0) begin           // never after RET: the slot may get a new block
+              pf_state <= 2'd1; pf_valid <= 1'b1; pf_pc <= current_pc + 1'b1;
+            end
+          end
           CORE_WAIT:    if (grant[w]) core_state <= CORE_EXECUTE;
           CORE_EXECUTE: core_state <= CORE_UPDATE;
           CORE_UPDATE: begin
             live <= new_live; tpc <= new_tpc;
             if (finish) begin wdone <= 1'b1; core_state <= CORE_DONE; end
-            else begin current_pc <= lowest; core_state <= CORE_FETCH; end
+            else begin
+              current_pc <= lowest;
+              if (PIPELINE && pf_state == 2'd2 && pf_pc == lowest) begin use_pf <= 1'b1; core_state <= CORE_DECODE; end
+              else core_state <= CORE_FETCH;
+            end
           end
           CORE_DONE:    ;
           default:      core_state <= CORE_IDLE;
@@ -178,10 +210,10 @@ module sm
     end
 
     fetcher #(.PROGRAM_ADDR_BITS(PROGRAM_ADDR_BITS), .PROGRAM_BITS(PROGRAM_BITS)) fetcher_inst (
-      .clk, .reset (wreset), .fetch (fetch_stage), .decode (decode_stage), .current_pc,
-      .mem_read_valid (f_valid[w]), .mem_read_address (f_address[w]),
-      .mem_read_ready (f_ready[w]), .mem_read_data (f_data[w]),
-      .fetcher_state, .instruction
+      .clk, .reset (wreset), .fetch (fetch_stage && pf_state == 2'd0), .decode (decode_stage), .current_pc,
+      .mem_read_valid (fv), .mem_read_address (fa),
+      .mem_read_ready (f_ready[w] && pf_state != 2'd1), .mem_read_data (f_data[w]),
+      .fetcher_state, .instruction (f_instr)
     );
 
     decoder decoder_inst (
@@ -225,6 +257,12 @@ module sm
         .alu_out (alu_res), .current_pc, .next_pc (npc)
       );
     end
+  end
+
+  // For the bench's stage timeline: every warp's stage.
+  core_state_t [WARPS-1:0] warp_state;
+  for (genvar w = 0; w < WARPS; w++) begin : ws
+    assign warp_state[w] = warp[w].core_state;
   end
 
   // For the bench's trace and stage counts: warp 0 under the names core.sv uses.

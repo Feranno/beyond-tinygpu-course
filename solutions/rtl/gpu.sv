@@ -13,7 +13,8 @@ module gpu #(
   parameter int WARPS             = 1,   // warps per core, sharing its ALUs
   parameter int ICACHE_LINES      = 0,   // instruction cache lines per core (0 = none)
   parameter bit DIVERGE           = 0,   // 1 = each thread has its own PC
-  localparam bit EXTENDED         = WARPS > 1 || ICACHE_LINES > 0 || DIVERGE,
+  parameter bit PIPELINE          = 0,   // 1 = fetch the next instruction while this one runs
+  localparam bit EXTENDED         = WARPS > 1 || ICACHE_LINES > 0 || DIVERGE || PIPELINE,
   localparam int NUM_SLOTS        = NUM_CORES * WARPS,               // blocks that can run at once
   localparam int NUM_LSUS         = NUM_SLOTS * THREADS_PER_BLOCK,
   localparam int COUNT_BITS       = $clog2(THREADS_PER_BLOCK) + 1
@@ -166,7 +167,7 @@ module gpu #(
         .DATA_BITS(DATA_BITS), .DATA_ADDR_BITS(DATA_ADDR_BITS),
         .PROGRAM_ADDR_BITS(PROGRAM_ADDR_BITS), .PROGRAM_BITS(PROGRAM_BITS),
         .THREADS_PER_BLOCK(THREADS_PER_BLOCK),
-        .WARPS(WARPS), .ICACHE_LINES(ICACHE_LINES), .DIVERGE(DIVERGE)
+        .WARPS(WARPS), .ICACHE_LINES(ICACHE_LINES), .DIVERGE(DIVERGE), .PIPELINE(PIPELINE)
       ) core_inst (
         .clk, .reset,                              // the cache outlives blocks; warps reset one by one
         .warp_reset (s_reset), .start (s_start), .done (s_done),

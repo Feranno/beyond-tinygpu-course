@@ -1,157 +1,182 @@
 {
-  "goal": {
-    "kernel": "matadd",
-    "what": "Steps 1–12: your GPU runs matadd (C = A + B, 8 numbers, 2 cores × 4 threads). That's where tiny-gpu stops. Steps 13–16 make it faster, and you measure each one in clock cycles.",
-    "a": "0 1 2 3 4 5 6 7",
-    "b": "0 1 2 3 4 5 6 7",
-    "c": "0 2 4 6 8 10 12 14"
-  },
-  "steps": [
+ "goal": {
+  "kernel": "matadd",
+  "what": "Steps 1–12: your GPU runs matadd (C = A + B, 8 numbers, 2 cores × 4 threads). That's where tiny-gpu stops. Steps 13–16 make it faster, and you measure each one in clock cycles. Step 17 puts it on a real chip.",
+  "a": "0 1 2 3 4 5 6 7",
+  "b": "0 1 2 3 4 5 6 7",
+  "c": "0 2 4 6 8 10 12 14"
+ },
+ "steps": [
+  {
+   "id": "alu",
+   "file": "alu.sv",
+   "title": "ALU",
+   "short": "alu",
+   "why": "The calculator. Every thread gets its own one.",
+   "parts": [
     {
-      "id": "alu",
-      "file": "alu.sv",
-      "title": "ALU",
-      "short": "alu",
-      "why": "The calculator. Every thread gets its own one.",
-      "parts": [
-        {
-          "n": 1,
-          "title": "A circuit that adds",
-          "guide": "guide/alu-1.md"
-        },
-        {
-          "n": 2,
-          "title": "Choosing what to calculate",
-          "guide": "guide/alu-2.md"
-        },
-        {
-          "n": 3,
-          "title": "Comparing two numbers",
-          "guide": "guide/alu-3.md"
-        }
-      ]
+     "n": 1,
+     "title": "A circuit that adds",
+     "guide": "guide/alu-1.md"
     },
     {
-      "id": "registers",
-      "file": "registers.sv",
-      "title": "Registers",
-      "short": "registers",
-      "why": "Each thread's 16 small memory boxes, including three that tell it who it is.",
-      "parts": [
-        {
-          "n": 1,
-          "title": "Remembering one number",
-          "guide": "guide/registers-1.md"
-        },
-        {
-          "n": 2,
-          "title": "Sixteen boxes, picked by number",
-          "guide": "guide/registers-2.md"
-        },
-        {
-          "n": 3,
-          "title": "Registers that know which thread they are",
-          "guide": "guide/registers-3.md"
-        }
-      ]
+     "n": 2,
+     "title": "Choosing what to calculate",
+     "guide": "guide/alu-2.md"
     },
     {
-      "id": "decoder",
-      "file": "decoder.sv",
-      "title": "Decoder",
-      "short": "decoder",
-      "why": "Reads a 16-bit instruction and says what to do."
-    },
-    {
-      "id": "pc",
-      "file": "pc.sv",
-      "title": "PC and NZP",
-      "short": "pc",
-      "why": "Which instruction is next, and whether to jump."
-    },
-    {
-      "id": "lsu",
-      "file": "lsu.sv",
-      "title": "LSU",
-      "short": "lsu",
-      "why": "Loads and stores: asks memory, then waits."
-    },
-    {
-      "id": "fetcher",
-      "file": "fetcher.sv",
-      "title": "Fetcher",
-      "short": "fetcher",
-      "why": "Gets the next instruction from program memory."
-    },
-    {
-      "id": "mem_controller",
-      "file": "mem_controller.sv",
-      "title": "Memory controller",
-      "short": "mem ctl",
-      "why": "Many threads, few memory ports: takes turns."
-    },
-    {
-      "id": "dcr",
-      "file": "dcr.sv",
-      "title": "Device control register",
-      "short": "dcr",
-      "why": "How many threads to launch."
-    },
-    {
-      "id": "scheduler",
-      "file": "scheduler.sv",
-      "title": "Scheduler",
-      "short": "scheduler",
-      "why": "Steps a core through fetch, decode, request, wait, execute, update."
-    },
-    {
-      "id": "dispatcher",
-      "file": "dispatcher.sv",
-      "title": "Dispatcher",
-      "short": "dispatcher",
-      "why": "Hands out blocks of threads to cores."
-    },
-    {
-      "id": "core",
-      "file": "core.sv",
-      "title": "Core",
-      "short": "core",
-      "why": "Wires one scheduler to 4 threads' worth of parts."
-    },
-    {
-      "id": "gpu",
-      "file": "gpu.sv",
-      "title": "GPU",
-      "short": "gpu",
-      "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count."
-    },
-    {
-      "id": "warps",
-      "file": "warps.sv",
-      "title": "Warp scheduling",
-      "short": "warps",
-      "why": "Beyond tinygpu. A core holds several groups of threads (warps) that take turns in its stages, so while one decodes or waits another uses the ALUs. Measure: clocks, before vs after (the ball: 4,960 → 1,753 with 4 warps)."
-    },
-    {
-      "id": "pipeline",
-      "file": "pipeline.sv",
-      "title": "Pipelining",
-      "short": "pipeline",
-      "why": "Beyond tinygpu. Fetch the next instruction while this one runs, instead of one stage at a time. Measure: clocks between instruction starts (the ball: 7 → 5) and in total (6,372 → 4,960)."
-    },
-    {
-      "id": "cache",
-      "file": "cache.sv",
-      "title": "Cache",
-      "short": "cache",
-      "why": "Beyond tinygpu. Keep each instruction in a small cache next to the core after its first fetch, so a repeat fetch takes 2 clocks instead of a trip to program memory. Measure: clocks, before vs after (the ball: 20,258 → 6,372)."
-    },
-    {
-      "id": "divergence",
-      "file": "divergence.sv",
-      "title": "Branch divergence",
-      "short": "diverge",
-      "why": "Beyond tinygpu. Each thread gets its own PC; when threads disagree at a branch, the core runs one side with the others masked off, then the other. Measure: wrong outputs (the ball: 46 of 256 → 0) and what it costs in clocks."
+     "n": 3,
+     "title": "Comparing two numbers",
+     "guide": "guide/alu-3.md"
     }
-  ]
+   ]
+  },
+  {
+   "id": "registers",
+   "file": "registers.sv",
+   "title": "Registers",
+   "short": "registers",
+   "why": "Each thread's 16 small memory boxes, including three that tell it who it is.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Remembering one number",
+     "guide": "guide/registers-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Sixteen boxes, picked by number",
+     "guide": "guide/registers-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Registers that know which thread they are",
+     "guide": "guide/registers-3.md"
+    }
+   ]
+  },
+  {
+   "id": "decoder",
+   "file": "decoder.sv",
+   "title": "Decoder",
+   "short": "decoder",
+   "why": "Reads a 16-bit instruction and says what to do."
+  },
+  {
+   "id": "pc",
+   "file": "pc.sv",
+   "title": "PC and NZP",
+   "short": "pc",
+   "why": "Which instruction is next, and whether to jump."
+  },
+  {
+   "id": "lsu",
+   "file": "lsu.sv",
+   "title": "LSU",
+   "short": "lsu",
+   "why": "Loads and stores: asks memory, then waits."
+  },
+  {
+   "id": "fetcher",
+   "file": "fetcher.sv",
+   "title": "Fetcher",
+   "short": "fetcher",
+   "why": "Gets the next instruction from program memory."
+  },
+  {
+   "id": "mem_controller",
+   "file": "mem_controller.sv",
+   "title": "Memory controller",
+   "short": "mem ctl",
+   "why": "Many threads, few memory ports: takes turns."
+  },
+  {
+   "id": "dcr",
+   "file": "dcr.sv",
+   "title": "Device control register",
+   "short": "dcr",
+   "why": "How many threads to launch."
+  },
+  {
+   "id": "scheduler",
+   "file": "scheduler.sv",
+   "title": "Scheduler",
+   "short": "scheduler",
+   "why": "Steps a core through fetch, decode, request, wait, execute, update."
+  },
+  {
+   "id": "dispatcher",
+   "file": "dispatcher.sv",
+   "title": "Dispatcher",
+   "short": "dispatcher",
+   "why": "Hands out blocks of threads to cores."
+  },
+  {
+   "id": "core",
+   "file": "core.sv",
+   "title": "Core",
+   "short": "core",
+   "why": "Wires one scheduler to 4 threads' worth of parts."
+  },
+  {
+   "id": "gpu",
+   "file": "gpu.sv",
+   "title": "GPU",
+   "short": "gpu",
+   "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count."
+  },
+  {
+   "id": "warps",
+   "file": "warps.sv",
+   "title": "Warp scheduling",
+   "short": "warps",
+   "why": "Beyond tinygpu. A core holds several groups of threads (warps) that take turns in its stages, so while one decodes or waits another uses the ALUs. Measure: clocks, before vs after (the ball: 4,960 → 1,753 with 4 warps)."
+  },
+  {
+   "id": "pipeline",
+   "file": "pipeline.sv",
+   "title": "Pipelining",
+   "short": "pipeline",
+   "why": "Beyond tinygpu. Fetch the next instruction while this one runs, instead of one stage at a time. Measure: clocks between instruction starts (the ball: 7 → 5) and in total (6,372 → 4,960)."
+  },
+  {
+   "id": "cache",
+   "file": "cache.sv",
+   "title": "Cache",
+   "short": "cache",
+   "why": "Beyond tinygpu. Keep each instruction in a small cache next to the core after its first fetch, so a repeat fetch takes 2 clocks instead of a trip to program memory. Measure: clocks, before vs after (the ball: 20,258 → 6,372)."
+  },
+  {
+   "id": "divergence",
+   "file": "divergence.sv",
+   "title": "Branch divergence",
+   "short": "diverge",
+   "why": "Beyond tinygpu. Each thread gets its own PC; when threads disagree at a branch, the core runs one side with the others masked off, then the other. Measure: wrong outputs (the ball: 46 of 256 → 0) and what it costs in clocks."
+  },
+  {
+   "id": "tapeout",
+   "file": "tt_um_beyond_tinygpu.sv",
+   "title": "Tapeout",
+   "short": "tapeout",
+   "uses": "gpu",
+   "why": "Turn the GPU into a chip you can order. Tiny Tapeout gives every design 24 pins and a small piece of silicon, so you write the wrapper that fits it: the host keeps the memory and answers the GPU one byte at a time. The free tools then draw the layout.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "From code to a chip: the pins you get",
+     "guide": "guide/tapeout-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Memory through the pins",
+     "guide": "guide/tapeout-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Stores, the whole program, and the factory",
+     "guide": "guide/tapeout-3.md"
+    }
+   ]
+  }
+ ]
 }

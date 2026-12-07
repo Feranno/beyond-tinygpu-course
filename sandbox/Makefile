@@ -9,8 +9,15 @@ export PYTHONPATH := $(CURDIR)/tests:$(PYTHONPATH)
 
 SRC ?= .
 
+# USES: finished modules your file builds on. The tapeout step wraps the whole GPU from solutions/rtl
+# (package first); point USES at your own files instead if you like.
+GPU = solutions/rtl/gpu_pkg.sv $(filter-out solutions/rtl/gpu_pkg.sv,$(patsubst ../%,%,$(sort $(wildcard ../solutions/rtl/*.sv))))
+ifeq ($(TASK),tt_um_beyond_tinygpu)
+USES ?= $(GPU)
+endif
+
 ifdef TASK
-VERILOG_SOURCES     = $(abspath $(SRC))/$(TASK).sv
+VERILOG_SOURCES     = $(addprefix $(abspath ..)/,$(USES)) $(abspath $(SRC))/$(TASK).sv
 COCOTB_TOPLEVEL     = $(TASK)
 COCOTB_TEST_MODULES = $(TESTS)
 SIM_BUILD           = sim_build/$(notdir $(abspath $(SRC)))-$(TASK)
@@ -20,6 +27,8 @@ endif
 solutions:
 	$(MAKE) --no-print-directory sim SRC=solutions TASK=alu TESTS=alu_1,alu_2,alu_3
 	$(MAKE) --no-print-directory sim SRC=solutions TASK=registers TESTS=registers_1,registers_2,registers_3
+	$(MAKE) --no-print-directory sim SRC=solutions TASK=tt_um_beyond_tinygpu TESTS=tapeout_1,tapeout_2,tapeout_3
+
 
 .PHONY: solutions
 

@@ -345,8 +345,54 @@ def beyond():
           f"Measure: {v['before']['wrong']} -> {v['after']['wrong']} wrong pixels, for {v['after']['clocks'] - v['before']['clocks']} more clocks ({v['before']['clocks']:,} -> {v['after']['clocks']:,})."], 0, key=False)
 
 
+def tapeout():
+    """tapeout.svg: the wrapper. Host with the memory on the left, 24 pins, then the chip."""
+    s = S(1100, 610, "Tapeout: your GPU behind Tiny Tapeout's 24 pins",
+          "The host keeps the memory and answers one byte at a time; the chip is the GPU plus a bridge")
+    # host
+    s.panel(32, 120, 250, 400, "Host (demo board)", "off")
+    s.r(52, 180, 210, 70, "off", "program memory\n256 x 16 bits", 14)
+    s.r(52, 270, 210, 70, "off", "data memory\n256 x 8 bits", 14)
+    s.t(52, 375, "answers each request:", 13, fill=MUTE)
+    s.t(52, 395, "fetch: low byte, high byte", 13, fill=MUTE)
+    s.t(52, 415, "load: one byte", 13, fill=MUTE)
+    s.t(52, 435, "store: reads address, data", 13, fill=MUTE)
+    s.t(52, 455, "pulses strobe after each", 13, fill=MUTE)
+    # pins
+    pins_out = [("uo_out[7:0]", "address / store data"), ("uio[0] req", ""), ("uio[1] is_prog", ""),
+                ("uio[2] is_write", ""), ("uio[3] done", ""), ("uio[7] second", "")]
+    pins_in = [("ui_in[7:0]", "byte / thread count"), ("uio[4] start", ""), ("uio[5] strobe", ""), ("uio[6] dcr_we", "")]
+    y = 150
+    for n, _ in pins_out:
+        s.a(470, y, 290, y); s.t(380, y - 5, n, 12.5, "middle"); y += 26
+    y += 12
+    for n, _ in pins_in:
+        s.a(290, y, 470, y); s.t(380, y - 5, n, 12.5, "middle"); y += 26
+    s.t(380, y + 16, "+ clk, ena,", 12.5, "middle", fill=MUTE)
+    s.t(380, y + 34, "rst_n (0 = reset)", 12.5, "middle", fill=MUTE)
+    # chip
+    s.panel(480, 120, 588, 440, "tt_um_beyond_tinygpu (2x2 tiles, sky130)", "box")
+    s.r(500, 170, 150, 110, "ctl", "synchronizers\n2 flip-flops\neach + edge\ndetect", 13)
+    s.r(500, 300, 150, 120, "ctl", "bridge\nIDLE PROG_LO\nPROG_HI DATA_RD\nWR_ADDR WR_DATA\nACK", 12.5)
+    s.r(500, 440, 150, 50, "sto", "lo: low byte", 13)
+    s.panel(690, 170, 358, 360, "gpu_inst: 1 core x 4 threads", "cmp")
+    s.r(710, 220, 150, 50, "ctl", "DCR, dispatcher", 13)
+    s.r(880, 220, 150, 50, "ctl", "scheduler", 13)
+    s.r(710, 290, 150, 50, "mem", "fetcher", 13)
+    s.r(880, 290, 150, 50, "ctl", "decoder", 13)
+    for i in range(4):
+        s.r(710 + i * 82, 360, 74, 90, "cmp", f"thread {i}\nALU\nregs\nLSU, PC", 12)
+    s.r(710, 465, 320, 45, "mem", "memory controllers: 1 channel each", 13)
+    s.a(650, 345, 690, 345); s.a(690, 380, 650, 380)
+    s.t(670, 337, "ready", 11, "middle", fill=MUTE); s.t(670, 398, "valid", 11, "middle", fill=MUTE)
+    s.a(575, 280, 575, 300)
+    s.t(32, 585, "Every request: the GPU's valid -> bridge shows req and the address -> host answers -> bridge gives the GPU ready for one clock.", 13, fill=MUTE)
+    s.save("tapeout.svg")
+
+
 if __name__ == "__main__":
     for m in M: zoom(m)
     matadd()
     beyond()
-    print("wrote", len(M) + 5, "pictures")
+    tapeout()
+    print("wrote", len(M) + 6, "pictures")

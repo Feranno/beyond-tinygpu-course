@@ -138,12 +138,13 @@ $("#ladder").addEventListener("click", async (ev) => {
 // Begin with the end in mind: what the finished module is and where it sits in the GPU.
 // The pictures are drawn by sandbox/guide/end/gen.py.
 const END = ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "mem_controller", "dcr", "scheduler", "dispatcher", "core", "gpu",
-  "warps", "pipeline", "cache", "divergence"];
+  "warps", "pipeline", "cache", "divergence", "tapeout"];
 function endState(s, open) {
   if (!END.includes(s.id)) return "";
   const img = (f, alt) => `<a href="/end/${f}.svg" target="_blank" rel="noopener"><img class="end" src="/end/${f}.svg" alt="${esc(alt)}"></a>`;
   const pics = (s.id === "alu" ? img("alu-matadd", "Your ALU running matadd: four threads add at the same clock") : "")
-    + img(s.id, `Where ${s.title} sits: the GPU, one core, then the finished module and its ports`);
+    + img(s.id, `Where ${s.title} sits: the GPU, one core, then the finished module and its ports`)
+    + (s.id === "tapeout" ? `<p><a href="/end/tapeout-flow.html" target="_blank" rel="noopener">From code to a chip, step by step, with the real tiny-gpu layout</a></p>` : "");
   return `<details class="endstate" ${open ? "open" : ""}><summary>The end state: ${esc(s.title)}</summary>${pics}
     <p class="muted">Click a picture to open it full size.</p></details>`;
 }

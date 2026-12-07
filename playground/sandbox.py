@@ -72,6 +72,14 @@ def guide(sid, n):
     return {"text": (BOX / part["guide"]).read_text()}
 
 
+def uses(s):
+    """Finished modules a step builds on, as paths from the repo root. The tapeout step wraps the whole GPU."""
+    if s.get("uses") != "gpu":
+        return []
+    rtl = sorted((ROOT / "solutions" / "rtl").glob("*.sv"), key=lambda f: f.name != "gpu_pkg.sv")
+    return [str(f.relative_to(ROOT)) for f in rtl]
+
+
 def file_path(sid):
     s = find_step(sid)
     if not re.fullmatch(r"[a-z][a-z0-9_]*\.sv", s["file"]):
@@ -141,7 +149,8 @@ def check(sid, content):
         tmp = Path(td) / p.name
         tmp.write_text(content)
         try:
-            r = subprocess.run(["iverilog", "-g2012", "-t", "null", str(tmp)], capture_output=True,
+            deps = [str(ROOT / u) for u in uses(find_step(sid))]
+            r = subprocess.run(["iverilog", "-g2012", "-t", "null", *deps, str(tmp)], capture_output=True,
                                text=True, timeout=20, env=H["tool_env"](), cwd=td)
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return {"errors": []}

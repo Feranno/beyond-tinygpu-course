@@ -5,7 +5,7 @@ module at a time. A page in your browser runs real tests on your code and tells 
 what's wrong. It's for programmers who want to learn how a GPU works by building
 one; you don't need hardware experience.
 
-After a short setup (below), `make playground` opens it. Lessons are written for steps 1, 2
+After a short setup (below), `make playground` opens it. Lessons are written for steps 1, 2, 3
 and 17 so far; every step already has a diagram of the finished part and a worked answer.
 
 ![A 1-bit result fails two tests, the result is widened to 8 bits, and both tests pass](media/fail-fix-pass.gif)
@@ -59,7 +59,7 @@ Step 17 fits it to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pin
 |---|---|---|---|
 | 1 | ALU | Adds, subtracts, multiplies, divides, compares. One per thread. | yes |
 | 2 | Registers | Each thread's 16 small memory slots. | yes |
-| 3 | Decoder | Reads a 16-bit instruction and says what to do. | |
+| 3 | Decoder | Reads a 16-bit instruction and says what to do. | yes |
 | 4 | PC (program counter) | Picks the next instruction, and when to jump. | |
 | 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. | |
 | 6 | Fetcher | Gets the next instruction from program memory. | |
@@ -75,7 +75,7 @@ Step 17 fits it to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pin
 | 16 | Divergence | Lets threads take different sides of a branch. | |
 | 17 | Tapeout | Fits the GPU to a chip's 24 pins; the free tools draw its layout. | yes |
 
-Steps 3–16 have their finished-part picture and their answer, but no lessons yet.
+Steps 4–16 have their finished-part picture and their answer, but no lessons yet.
 Their lessons are written when you get there.
 
 ## Reference
@@ -83,7 +83,7 @@ Their lessons are written when you get there.
 - `course.json`: the steps and their parts, in order.
 - `guide/`: the lessons; `guide/end/`: the finished-part pictures.
 - `tests/`: one test file per part.
-- `solutions/`: answers for steps 1, 2 and 17. Steps 3–16 use the finished modules in
+- `solutions/`: answers for steps 1, 2, 3 and 17. Steps 4–16 use the finished modules in
   the repository's [`solutions/rtl/`](../solutions/rtl/) folder.
 - `progress.json`: which parts pass. The page updates it.
 - `media/`: the pictures in this README.

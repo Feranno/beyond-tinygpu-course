@@ -74,7 +74,7 @@ M = {
    "When registers_3 passes, each of the eight threads has its own copy, and knows which thread it is."),
  "decoder": ("Decoder", "ctl", "core", "Decoder",
    [("clk, reset", "clock"), ("decode", "scheduler"), ("instruction [15:0]", "fetcher")],
-   [("rd, rs, rt addr", "Regs"), ("immediate", "Regs, PC"), ("alu_op, alu_cmp", "ALUs"),
+   [("rd, rs, rt addr", "Regs"), ("immediate", "Regs, PC"), ("alu_op", "ALUs"),
     ("mem read/write en", "LSUs"), ("branch, nzp", "PCs"), ("ret", "scheduler")],
    ["splits 16 bits into fields", "turns the opcode into", "  control wires", "one per core, shared by its threads"],
    "One decoder per core: all four threads obey the same decoded instruction."),

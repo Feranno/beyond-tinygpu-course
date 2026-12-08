@@ -60,7 +60,24 @@
    "file": "decoder.sv",
    "title": "Decoder",
    "short": "decoder",
-   "why": "Reads a 16-bit instruction and says what to do."
+   "why": "Reads a 16-bit instruction and says what to do.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Cutting an instruction into fields",
+     "guide": "guide/decoder-1.md"
+    },
+    {
+     "n": 2,
+     "title": "What each instruction turns on",
+     "guide": "guide/decoder-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Holding the instruction while it runs",
+     "guide": "guide/decoder-3.md"
+    }
+   ]
   },
   {
    "id": "pc",

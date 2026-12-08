@@ -27,6 +27,7 @@ endif
 solutions:
 	$(MAKE) --no-print-directory sim SRC=solutions TASK=alu TESTS=alu_1,alu_2,alu_3
 	$(MAKE) --no-print-directory sim SRC=solutions TASK=registers TESTS=registers_1,registers_2,registers_3
+	$(MAKE) --no-print-directory sim SRC=solutions TASK=decoder TESTS=decoder_1,decoder_2,decoder_3
 	$(MAKE) --no-print-directory sim SRC=solutions TASK=tt_um_beyond_tinygpu TESTS=tapeout_1,tapeout_2,tapeout_3
 
 

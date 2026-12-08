@@ -73,11 +73,13 @@ def guide(sid, n):
 
 
 def uses(s):
-    """Finished modules a step builds on, as paths from the repo root. The tapeout step wraps the whole GPU."""
-    if s.get("uses") != "gpu":
-        return []
-    rtl = sorted((ROOT / "solutions" / "rtl").glob("*.sv"), key=lambda f: f.name != "gpu_pkg.sv")
-    return [str(f.relative_to(ROOT)) for f in rtl]
+    """Modules a step's file needs to compile, as paths from the repo root: your own earlier files,
+    plus, at the tapeout step, the bench module your wrapper instantiates (gpu_chip). Steps 13-16 have
+    a bench too, but it wraps your file rather than the other way round, so it isn't needed here."""
+    deps = [f"sandbox/{d}.sv" for d in s.get("uses", [])]
+    if not s.get("top"):
+        deps += [f"sandbox/{b}" for b in s.get("bench", [])]
+    return deps
 
 
 def file_path(sid):
@@ -101,19 +103,17 @@ endmodule
 
 
 def create(sid):
+    """A new file for the step: a copy of your previous step's file when the step builds on it
+    (course.json "starts_from"), with the module renamed; otherwise an empty module."""
     s, p = find_step(sid), file_path(sid)
     if not p.exists():
-        p.write_text(STARTER.format(file=s["file"], title=s["title"].lower(), module=p.stem))
+        prev = s.get("starts_from") and file_path(s["starts_from"])
+        if prev and prev.exists():
+            text = re.sub(rf"\bmodule\s+{prev.stem}\b", f"module {p.stem}", prev.read_text(), count=1)
+            p.write_text(f"// {s['file']}: your {s['title'].lower()}, starting from a copy of your {prev.name}.\n" + text)
+        else:
+            p.write_text(STARTER.format(file=s["file"], title=s["title"].lower(), module=p.stem))
     return {"content": p.read_text()}
-
-
-# Steps 13-16 have no file of their own in solutions/rtl: they are switches on sm.sv (plus icache.sv).
-BEYOND = {
-    "warps":      ("sm.sv",     "Warps are the WARPS parameter of sm.sv (WARPS = 4 in the measurements)."),
-    "pipeline":   ("sm.sv",     "Pipelining is the PIPELINE switch of sm.sv: look for pf_state, the prefetch."),
-    "cache":      ("icache.sv", "The cache itself. sm.sv uses it when ICACHE_LINES > 0."),
-    "divergence": ("sm.sv",     "Divergence is the DIVERGE switch of sm.sv: per-thread PCs and a mask."),
-}
 
 
 def solution(sid):
@@ -125,7 +125,7 @@ def solution(sid):
     part = BOX / "solutions" / name
     if part.exists():
         return {"content": part.read_text(), "source": f"sandbox/solutions/{name}", "whole": False, "note": None}
-    name, note = BEYOND.get(sid, (name, None))
+    note = None
     full = ROOT / "solutions" / "rtl" / name
     if full.exists():
         return {"content": full.read_text(), "source": f"solutions/rtl/{name}", "whole": True, "note": note}

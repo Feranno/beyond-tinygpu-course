@@ -35,13 +35,13 @@ Two things a simulator lets you get away with, and the chip tools don't:
 
 ## Sending it to the factory
 
-The branch `tinytapeout` in this repository is a complete Tiny Tapeout project, built from the worked answer for this step:
+The repository [tt-beyond-tinygpu](https://github.com/Feranno/tt-beyond-tinygpu) is a complete Tiny Tapeout project, built from the worked answers to steps 1 to 17:
 
-- `src/sv/`: your wrapper plus the GPU from `solutions/rtl/`.
+- `src/sv/`: the wrapper from this step, `gpu_chip.sv`, and the modules from steps 1 to 16 (`alu.sv` to `warps.sv`). Copy yours in instead and the same build makes your chip.
 - `info.yaml`: the title, the size in tiles and the pin names. The datasheet is made from it and `docs/info.md`.
 - `test/`: the same host as these tests, so the tests also run on the finished netlist (the **gate-level test**).
 
-Every push to that branch runs GitHub Actions:
+Every push to it runs GitHub Actions:
 
 1. **sv2v** turns `src/sv/*.sv` into `src/project.v`.
 2. **LibreLane** runs synthesis, floorplan, placement, clock tree, routing and the checks: steps 2 to 7 from part 1.
@@ -74,7 +74,7 @@ The 3x2 chip, from the run's `metrics.csv`:
 
 ## Making it real
 
-Tiny Tapeout takes a whole repository, not a branch. Make a new repository from the branch (`git push <new repo> tinytapeout:main`), rename the top module to include your GitHub name, and enter the repository at app.tinytapeout.com before the next shuttle closes. Chips come back on a demo board several months later. The board's microcontroller then plays the host: the same loop as `tt_host.py`, in MicroPython.
+Tiny Tapeout takes a whole repository. Fork tt-beyond-tinygpu, copy your step 1 to 17 files into `src/sv/`, rename the top module to include your GitHub name, and enter the repository at app.tinytapeout.com before the next shuttle closes. Chips come back on a demo board several months later. The board's microcontroller then plays the host: the same loop as `tt_host.py`, in MicroPython.
 
 ## Common mistakes
 

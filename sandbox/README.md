@@ -5,8 +5,8 @@ module at a time. A page in your browser runs real tests on your code and tells 
 what's wrong. It's for programmers who want to learn how a GPU works by building
 one; you don't need hardware experience.
 
-After a short setup (below), `make playground` opens it. Lessons are written for steps 1, 2, 3
-and 17 so far; every step already has a diagram of the finished part and a worked answer.
+After a short setup (below), `make playground` opens it. Every step has lessons, a diagram of
+the finished part and a worked answer.
 
 ![A 1-bit result fails two tests, the result is widened to 8 bits, and both tests pass](media/fail-fix-pass.gif)
 
@@ -52,39 +52,40 @@ answer, not a hint.
 
 Steps 1–12 rebuild [tiny-gpu](https://github.com/adam-maj/tiny-gpu), a small
 open-source teaching GPU. At step 12 yours adds two lists of 8 numbers on 2 cores.
-Steps 13–16 make it faster, and you count the clock cycles before and after.
-Step 17 fits it to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pins, and a layout built in GitHub Actions.
+Steps 13–16 add what tiny-gpu leaves out, on one core running a 255-thread kernel: the test counts
+clock cycles before and after each one (30,849 for tiny-gpu's design, 4,907 after step 16).
+Step 17 fits the step 16 core to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pins, and a layout built in GitHub Actions.
 
 | # | Step | What it does | Lessons |
 |---|---|---|---|
 | 1 | ALU | Adds, subtracts, multiplies, divides, compares. One per thread. | yes |
 | 2 | Registers | Each thread's 16 small memory slots. | yes |
 | 3 | Decoder | Reads a 16-bit instruction and says what to do. | yes |
-| 4 | PC (program counter) | Picks the next instruction, and when to jump. | |
-| 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. | |
-| 6 | Fetcher | Gets the next instruction from program memory. | |
-| 7 | Memory controller | Lets many threads share a few memory ports. | |
-| 8 | DCR (device control register) | Holds how many threads to launch. | |
-| 9 | Scheduler | Steps a core through each instruction's stages. | |
-| 10 | Dispatcher | Hands groups of threads to the cores. | |
-| 11 | Core | Wires one scheduler to four threads. | |
-| 12 | GPU | Two cores and memory. Runs the 8-number add. | |
-| 13 | Warps | Several groups of threads take turns, so the ALUs stay busy. | |
-| 14 | Pipelining | Fetches the next instruction while this one runs. | |
-| 15 | Cache | Keeps instructions next to the core. | |
-| 16 | Divergence | Lets threads take different sides of a branch. | |
-| 17 | Tapeout | Fits the GPU to a chip's 24 pins; the free tools draw its layout. | yes |
-
-Steps 4–16 have their finished-part picture and their answer, but no lessons yet.
-Their lessons are written when you get there.
+| 4 | PC (program counter) | Picks the next instruction, and when to jump. | yes |
+| 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. | yes |
+| 6 | Fetcher | Gets the next instruction from program memory. | yes |
+| 7 | Memory controller | Lets many threads share a few memory ports. | yes |
+| 8 | DCR (device control register) | Holds how many threads to launch. | yes |
+| 9 | Scheduler | Steps a core through each instruction's stages. | yes |
+| 10 | Dispatcher | Hands groups of threads to the cores. | yes |
+| 11 | Core | Wires one scheduler to four threads. | yes |
+| 12 | GPU | Two cores and memory. Runs the 8-number add. | yes |
+| 13 | Divergence | A PC per thread, so threads can take different sides of a branch. | yes |
+| 14 | Cache | Keeps 32 instructions next to the core. | yes |
+| 15 | Pipelining | Fetches the next instruction while this one runs. | yes |
+| 16 | Warps | Two groups of threads take turns on the same ALUs. | yes |
+| 17 | Tapeout | Fits your step 16 core to a chip's 24 pins; the free tools draw its layout. | yes |
 
 ## Reference
 
 - `course.json`: the steps and their parts, in order.
 - `guide/`: the lessons; `guide/end/`: the finished-part pictures.
 - `tests/`: one test file per part.
-- `solutions/`: answers for steps 1, 2, 3 and 17. Steps 4–16 use the finished modules in
-  the repository's [`solutions/rtl/`](../solutions/rtl/) folder.
+- `solutions/`: a worked answer for every step. `make solutions` runs every test on them.
+- `tests/bench/`: for steps 13–16, a one-core GPU built from this step's module next to one built
+  from the step before, so the last test of each step measures the difference in clock cycles
+  against a memory that answers in 10 clocks. Each worked answer matches `solutions/rtl/` clock for
+  clock; yours passes within 10%. For step 17, `gpu_chip.sv`: the chip's GPU around your warp core.
 - `progress.json`: which parts pass. The page updates it.
 - `media/`: the pictures in this README.
 

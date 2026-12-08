@@ -125,12 +125,12 @@ wire _unused = &{ena, uio_in[7], uio_in[3:0], 1'b0};
 Write `module tt_um_beyond_tinygpu` with the ports above. Inside:
 
 1. `wire reset = !rst_n;`
-2. Your GPU, named **`gpu_inst`**, with these parameters: `NUM_CORES(1)`, `THREADS_PER_BLOCK(4)`, `DATA_BITS(8)`, `DATA_ADDR_BITS(8)`, `PROGRAM_ADDR_BITS(8)`, `PROGRAM_BITS(16)`, `DATA_CHANNELS(1)`, `PROGRAM_CHANNELS(1)`. Declare a `logic` for each of its memory wires; parts 2 and 3 use them. For now, tie the readies to 0.
+2. Your GPU, named **`gpu_inst`**: the module `gpu_chip` in `tests/bench/gpu_chip.sv`. It is your step 16 warp core with a DCR, a dispatcher and two memory controllers around it, the same as your step 12 GPU but with one core, one program channel and one data channel. It has no parameters; its ports are your step 12 GPU's, one bit or one byte wide. Declare a `logic` for each of its memory wires; parts 2 and 3 use them. For now, tie the readies to 0.
 3. `start`: `uio_in[4]` through a synchronizer.
 4. `dcr_write_enable`: a one-clock pulse on each rising edge of `uio_in[6]`, synchronized first. `dcr_write_data`: `ui_in`.
 5. `uio_out[3]` is the GPU's `done`. Every other output bit is 0 for now, and `uio_oe = 8'b1000_1111`.
 
-The tests compile your file together with the finished GPU in `solutions/rtl/`. To use your own modules from steps 1 to 12, run from a terminal with `USES=` set to your files.
+The tests compile your file with your own modules from steps 1 to 16 (`alu.sv` through `warps.sv`) and `gpu_chip`. If a test fails inside the GPU rather than at the pins, run that earlier step's tests again.
 
 ## How the test checks it
 

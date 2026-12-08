@@ -1,7 +1,7 @@
 {
  "goal": {
   "kernel": "matadd",
-  "what": "Steps 1–12: your GPU runs matadd (C = A + B, 8 numbers, 2 cores × 4 threads). That's where tiny-gpu stops. Steps 13–16 make it faster, and you measure each one in clock cycles. Step 17 puts it on a real chip.",
+  "what": "Steps 1–12: your GPU runs matadd (C = A + B, 8 numbers, 2 cores × 4 threads). That's where tiny-gpu stops. Steps 13–16 each add one thing to the step before and measure it on the ball, the kernel on the GPU card. Step 16's core is the one on the chip; step 17 fits it to Tiny Tapeout's pins.",
   "a": "0 1 2 3 4 5 6 7",
   "b": "0 1 2 3 4 5 6 7",
   "c": "0 2 4 6 8 10 12 14"
@@ -84,99 +84,322 @@
    "file": "pc.sv",
    "title": "PC and NZP",
    "short": "pc",
-   "why": "Which instruction is next, and whether to jump."
+   "why": "Which instruction is next, and whether to jump.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Which instruction is next",
+     "guide": "guide/pc-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Saving what CMP found",
+     "guide": "guide/pc-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Branches",
+     "guide": "guide/pc-3.md"
+    }
+   ]
   },
   {
    "id": "lsu",
    "file": "lsu.sv",
    "title": "LSU",
    "short": "lsu",
-   "why": "Loads and stores: asks memory, then waits."
+   "why": "Loads and stores: asks memory, then waits.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Waiting for memory",
+     "guide": "guide/lsu-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Loads",
+     "guide": "guide/lsu-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Stores",
+     "guide": "guide/lsu-3.md"
+    }
+   ]
   },
   {
    "id": "fetcher",
    "file": "fetcher.sv",
    "title": "Fetcher",
    "short": "fetcher",
-   "why": "Gets the next instruction from program memory."
+   "why": "Gets the next instruction from program memory.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Asking for the next instruction",
+     "guide": "guide/fetcher-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Keeping the instruction",
+     "guide": "guide/fetcher-2.md"
+    }
+   ]
   },
   {
    "id": "mem_controller",
    "file": "mem_controller.sv",
    "title": "Memory controller",
    "short": "mem ctl",
-   "why": "Many threads, few memory ports: takes turns."
+   "why": "Many threads, few memory ports: takes turns.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "One request through",
+     "guide": "guide/mem_controller-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Taking turns",
+     "guide": "guide/mem_controller-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Writes, and more channels",
+     "guide": "guide/mem_controller-3.md"
+    }
+   ]
   },
   {
    "id": "dcr",
    "file": "dcr.sv",
    "title": "Device control register",
    "short": "dcr",
-   "why": "How many threads to launch."
+   "why": "How many threads to launch.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "How many threads to launch",
+     "guide": "guide/dcr-1.md"
+    }
+   ]
   },
   {
    "id": "scheduler",
    "file": "scheduler.sv",
    "title": "Scheduler",
    "short": "scheduler",
-   "why": "Steps a core through fetch, decode, request, wait, execute, update."
+   "why": "Steps a core through fetch, decode, request, wait, execute, update.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Walking through the stages",
+     "guide": "guide/scheduler-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Waiting for every thread",
+     "guide": "guide/scheduler-2.md"
+    },
+    {
+     "n": 3,
+     "title": "The end of the block",
+     "guide": "guide/scheduler-3.md"
+    }
+   ]
   },
   {
    "id": "dispatcher",
    "file": "dispatcher.sv",
    "title": "Dispatcher",
    "short": "dispatcher",
-   "why": "Hands out blocks of threads to cores."
+   "why": "Hands out blocks of threads to cores.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "One block per core",
+     "guide": "guide/dispatcher-1.md"
+    },
+    {
+     "n": 2,
+     "title": "More blocks than cores",
+     "guide": "guide/dispatcher-2.md"
+    },
+    {
+     "n": 3,
+     "title": "A short last block",
+     "guide": "guide/dispatcher-3.md"
+    }
+   ]
   },
   {
    "id": "core",
    "file": "core.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler"],
    "title": "Core",
    "short": "core",
-   "why": "Wires one scheduler to 4 threads' worth of parts."
+   "why": "Wires one scheduler to 4 threads' worth of parts.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "One thread, everything connected",
+     "guide": "guide/core-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Four threads",
+     "guide": "guide/core-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Switching off threads",
+     "guide": "guide/core-3.md"
+    }
+   ]
   },
   {
    "id": "gpu",
    "file": "gpu.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler", "core", "dcr", "dispatcher", "mem_controller"],
    "title": "GPU",
    "short": "gpu",
-   "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count."
-  },
-  {
-   "id": "warps",
-   "file": "warps.sv",
-   "title": "Warp scheduling",
-   "short": "warps",
-   "why": "Beyond tinygpu. A core holds several groups of threads (warps) that take turns in its stages, so while one decodes or waits another uses the ALUs. Measure: clocks, before vs after (the ball: 4,960 → 1,753 with 4 warps)."
-  },
-  {
-   "id": "pipeline",
-   "file": "pipeline.sv",
-   "title": "Pipelining",
-   "short": "pipeline",
-   "why": "Beyond tinygpu. Fetch the next instruction while this one runs, instead of one stage at a time. Measure: clocks between instruction starts (the ball: 7 → 5) and in total (6,372 → 4,960)."
-  },
-  {
-   "id": "cache",
-   "file": "cache.sv",
-   "title": "Cache",
-   "short": "cache",
-   "why": "Beyond tinygpu. Keep each instruction in a small cache next to the core after its first fetch, so a repeat fetch takes 2 clocks instead of a trip to program memory. Measure: clocks, before vs after (the ball: 20,258 → 6,372)."
+   "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Two cores and memory",
+     "guide": "guide/gpu-1.md"
+    },
+    {
+     "n": 2,
+     "title": "A core runs more than one block",
+     "guide": "guide/gpu-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Counting clock cycles",
+     "guide": "guide/gpu-3.md"
+    }
+   ]
   },
   {
    "id": "divergence",
    "file": "divergence.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler", "dcr", "dispatcher", "mem_controller", "core"],
+   "bench": ["tests/bench/fixed_memory.sv", "tests/bench/gpu_one_core.sv", "tests/bench/gpu_one_divergence.sv", "tests/bench/bench_divergence.sv"],
+   "top": "bench_divergence",
    "title": "Branch divergence",
    "short": "diverge",
-   "why": "Beyond tinygpu. Each thread gets its own PC; when threads disagree at a branch, the core runs one side with the others masked off, then the other. Measure: wrong outputs (the ball: 46 of 256 → 0) and what it costs in clocks."
+   "why": "Beyond tiny-gpu. Each thread keeps its own program counter, so threads in one block can take different sides of a branch. Measured on the ball (255 threads, one core, memory that answers in 10 clocks): 46 wrong pixels become 0, for 3% more clock cycles (30,849 to 31,809).",
+   "parts": [
+    {
+     "n": 1,
+     "title": "A program counter per thread",
+     "guide": "guide/divergence-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Leaving at your own RET",
+     "guide": "guide/divergence-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Measure: the ball",
+     "guide": "guide/divergence-3.md"
+    }
+   ]
+  },
+  {
+   "id": "cache",
+   "file": "cache.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler", "dcr", "dispatcher", "mem_controller", "divergence"],
+   "bench": ["tests/bench/fixed_memory.sv", "tests/bench/gpu_one_divergence.sv", "tests/bench/gpu_one_cache.sv", "tests/bench/bench_cache.sv"],
+   "top": "bench_cache",
+   "title": "Instruction cache",
+   "short": "cache",
+   "why": "Beyond tiny-gpu. A 32-line cache in front of the core's instruction port, so a loop's instructions come from the cache after the first pass. On the ball: 31,809 to 15,238 clock cycles (52% fewer).",
+   "parts": [
+    {
+     "n": 1,
+     "title": "A middleman",
+     "guide": "guide/cache-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Remembering instructions",
+     "guide": "guide/cache-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Measure: the ball",
+     "guide": "guide/cache-3.md"
+    }
+   ]
+  },
+  {
+   "id": "pipeline",
+   "file": "pipeline.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler", "dcr", "dispatcher", "mem_controller", "divergence", "cache"],
+   "starts_from": "divergence",
+   "bench": ["tests/bench/fixed_memory.sv", "tests/bench/gpu_one_cache.sv", "tests/bench/gpu_one_pipeline.sv", "tests/bench/bench_pipeline.sv"],
+   "top": "bench_pipeline",
+   "title": "Pipelining",
+   "short": "pipeline",
+   "why": "Beyond tiny-gpu. While an instruction waits and executes, fetch the next one (pc + 1); if that's where the core goes, skip FETCH. On the ball: 15,238 to 9,416 clock cycles (38% fewer).",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Fetching ahead",
+     "guide": "guide/pipeline-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Skipping FETCH",
+     "guide": "guide/pipeline-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Measure: the ball",
+     "guide": "guide/pipeline-3.md"
+    }
+   ]
+  },
+  {
+   "id": "warps",
+   "file": "warps.sv",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "scheduler", "dcr", "dispatcher", "mem_controller", "divergence", "cache", "pipeline"],
+   "starts_from": "pipeline",
+   "bench": ["tests/bench/fixed_memory.sv", "tests/bench/gpu_one_pipeline.sv", "tests/bench/gpu_one_warps.sv", "tests/bench/bench_warps.sv"],
+   "top": "bench_warps",
+   "title": "Warp scheduling",
+   "short": "warps",
+   "why": "Beyond tiny-gpu. Two blocks (warps) live in one core and share its four ALUs and its cache, so one runs while the other waits. On the ball: 9,416 to 4,907 clock cycles (48% fewer). This core is the one on the chip.",
+   "parts": [
+    {
+     "n": 1,
+     "title": "Two warps, one instruction port",
+     "guide": "guide/warps-1.md"
+    },
+    {
+     "n": 2,
+     "title": "Sharing the ALUs",
+     "guide": "guide/warps-2.md"
+    },
+    {
+     "n": 3,
+     "title": "Measure: the ball",
+     "guide": "guide/warps-3.md"
+    }
+   ]
   },
   {
    "id": "tapeout",
    "file": "tt_um_beyond_tinygpu.sv",
    "title": "Tapeout",
    "short": "tapeout",
-   "uses": "gpu",
-   "why": "Turn the GPU into a chip you can order. Tiny Tapeout gives every design 24 pins and a small piece of silicon, so you write the wrapper that fits it: the host keeps the memory and answers the GPU one byte at a time. The free tools then draw the layout.",
+   "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "dcr", "dispatcher", "mem_controller", "warps"],
+   "bench": ["tests/bench/gpu_chip.sv"],
+   "why": "Turn your warp core into a chip you can order. Tiny Tapeout gives every design 24 pins and a small piece of silicon, so you write the wrapper that fits it: the host keeps the memory and answers the GPU one byte at a time. The GPU inside is the one you built in steps 1 to 16.",
    "parts": [
     {
      "n": 1,

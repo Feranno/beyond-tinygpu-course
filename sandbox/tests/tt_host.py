@@ -23,6 +23,10 @@ def matadd():
     return assemble((ROOT / "kernels" / "matadd.asm").read_text())
 
 
+def threshold():
+    return assemble((Path(__file__).parent / "kernels" / "threshold.asm").read_text())
+
+
 def bit(sig, k, name):
     v = sig.value
     assert v.is_resolvable, (f"`{name}` has x (unknown) or z (floating) bits: something in your module "

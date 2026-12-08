@@ -37,8 +37,7 @@ module tt_um_beyond_tinygpu (
   logic p_rv, p_rr;  logic [AW-1:0] p_ra;  logic [PW-1:0] p_rd;
   logic d_rv, d_rr, d_wv, d_wr;  logic [AW-1:0] d_ra, d_wa;  logic [DW-1:0] d_rd, d_wd;
 
-  gpu #(.NUM_CORES(1), .THREADS_PER_BLOCK(4), .DATA_BITS(DW), .DATA_ADDR_BITS(AW),
-        .PROGRAM_ADDR_BITS(AW), .PROGRAM_BITS(PW), .DATA_CHANNELS(1), .PROGRAM_CHANNELS(1)) gpu_inst (
+  gpu_chip gpu_inst (   // your warp core from step 16, in tests/bench/gpu_chip.sv
     .clk, .reset, .start, .done,
     .dcr_write_enable(dcr_we), .dcr_write_data(ui_in),
     .program_mem_read_valid(p_rv), .program_mem_read_address(p_ra),

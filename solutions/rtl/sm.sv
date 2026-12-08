@@ -71,11 +71,16 @@ module sm
   // One warp may enter EXECUTE per clock: round-robin among the warps whose operands are ready.
   logic [WARPS-1:0]  grant;
   logic [W_BITS-1:0] ptr;
-  always_comb begin
-    grant = '0;
-    for (int k = 0; k < WARPS; k++)
-      if (grant == '0 && want_exec[W_BITS'((int'(ptr) + k) % WARPS)]) grant[W_BITS'((int'(ptr) + k) % WARPS)] = 1'b1;
-  end
+  // A function in a continuous assign, not always_comb: Icarus misses changes to want_exec there,
+  // because its bits are driven from separate generate blocks.
+  function automatic logic [W_BITS:0] first_from(input logic [WARPS-1:0] want, input logic [W_BITS-1:0] from);
+    first_from = '0;
+    for (int k = WARPS - 1; k >= 0; k--)
+      if (want[(int'(from) + k) % WARPS]) first_from = {1'b1, W_BITS'((int'(from) + k) % WARPS)};
+  endfunction
+  logic [W_BITS:0] g;
+  assign g     = first_from(want_exec, ptr);
+  assign grant = g[W_BITS] ? WARPS'(1) << g[W_BITS-1:0] : '0;
   always_ff @(posedge clk) begin
     if (reset) ptr <= '0;
     else for (int w = 0; w < WARPS; w++) if (grant[w]) ptr <= W_BITS'((w + 1) % WARPS);
@@ -86,12 +91,16 @@ module sm
   logic                       x_cmp, x_any, x_math;   // x_math: the executing instruction uses the ALUs (for reports)
   logic [T-1:0]               x_en;
   logic [T-1:0][DATA_BITS-1:0] x_rs, x_rt;
-  always_comb begin
-    x_op = '0; x_cmp = 1'b0; x_en = '0; x_rs = '0; x_rt = '0; x_any = |in_exec; x_math = 1'b0;
-    for (int w = 0; w < WARPS; w++) if (in_exec[w]) begin
-      x_op = w_alu_op[w]; x_cmp = w_alu_cmp[w]; x_en = w_active[w]; x_rs = w_rs[w]; x_rt = w_rt[w]; x_math = w_math[w];
-    end
-  end
+  // At most one warp is in EXECUTE; x picks its inputs (same function, from warp 0).
+  logic [W_BITS:0] x;
+  assign x      = first_from(in_exec, '0);
+  assign x_any  = |in_exec;
+  assign x_op   = x_any ? w_alu_op[x[W_BITS-1:0]]  : '0;
+  assign x_cmp  = x_any ? w_alu_cmp[x[W_BITS-1:0]] : 1'b0;
+  assign x_en   = x_any ? w_active[x[W_BITS-1:0]]  : '0;
+  assign x_rs   = x_any ? w_rs[x[W_BITS-1:0]]      : '0;
+  assign x_rt   = x_any ? w_rt[x[W_BITS-1:0]]      : '0;
+  assign x_math = x_any ? w_math[x[W_BITS-1:0]]    : 1'b0;
   logic [T-1:0][DATA_BITS-1:0] alu_out;
   for (genvar i = 0; i < T; i++) begin : alus
     logic [DATA_BITS-1:0] out_i;
@@ -101,6 +110,13 @@ module sm
     );
     assign alu_out[i] = out_i;
   end
+
+  // For the bench (see the end of the file): every warp's stage, and warp 0's values.
+  core_state_t [WARPS-1:0]      warp_state;
+  core_state_t                  core_state;
+  logic [PROGRAM_ADDR_BITS-1:0] current_pc, w0_pc;
+  logic [PROGRAM_BITS-1:0]      instruction, w0_instruction;
+  logic [T-1:0][DATA_BITS-1:0]  t0_rs, t0_rt, t0_alu, t0_lsu;
 
   // ------------------------------------------------ one context per warp
   for (genvar w = 0; w < WARPS; w++) begin : warp
@@ -130,6 +146,7 @@ module sm
     assign execute_stage = (core_state == CORE_EXECUTE);
     assign update_stage  = (core_state == CORE_UPDATE);
     assign want_exec[w]  = (core_state == CORE_WAIT) && (lsu_busy == '0);
+    assign warp_state[w] = core_state;
     assign in_exec[w]    = execute_stage;
     assign instruction = decode_stage ? (use_pf ? pf_instr : f_instr) : ir;
     assign f_valid[w]   = fv || pf_valid;
@@ -145,6 +162,9 @@ module sm
     assign w_alu_cmp[w] = alu_cmp;
     assign w_active[w]  = active;
     assign w_math[w]    = instruction[15:12] >= 4'd2 && instruction[15:12] <= 4'd6;   // CMP ADD SUB MUL DIV
+    if (w == 0) begin : w0
+      assign w0_pc = current_pc; assign w0_instruction = instruction;
+    end
 
     // Which lanes run this instruction: all enabled lanes, or (DIVERGE) the live lanes at the lowest PC.
     for (genvar i = 0; i < T; i++) begin : mask
@@ -233,6 +253,9 @@ module sm
       assign w_rs[w][i]  = rs_data;
       assign w_rt[w][i]  = rt_data;
       assign next_pc[i]  = npc;
+      if (w == 0) begin : w0
+        assign t0_rs[i] = rs_data; assign t0_rt[i] = rt_data; assign t0_alu[i] = alu_res; assign t0_lsu[i] = lsu_out;
+      end
 
       registers #(.THREADS_PER_BLOCK(T), .THREAD_ID(i), .DATA_BITS(DATA_BITS)) registers_inst (
         .clk, .reset (wreset), .enable (active[i]), .block_id (block_id[w]),
@@ -259,24 +282,16 @@ module sm
     end
   end
 
-  // For the bench's stage timeline: every warp's stage.
-  core_state_t [WARPS-1:0] warp_state;
-  for (genvar w = 0; w < WARPS; w++) begin : ws
-    assign warp_state[w] = warp[w].core_state;
-  end
-
-  // For the bench's trace and stage counts: warp 0 under the names core.sv uses.
-  core_state_t                  core_state;
-  logic [PROGRAM_ADDR_BITS-1:0] current_pc;
-  logic [PROGRAM_BITS-1:0]      instruction;
-  assign core_state  = warp[0].core_state;
-  assign current_pc  = warp[0].current_pc;
-  assign instruction = warp[0].instruction;
+  // For the bench's trace and stage counts: warp 0 under the names core.sv uses. Plain signals,
+  // not references into the generate blocks, so synthesis tools accept them.
+  assign core_state  = core_state_t'(warp_state[0]);
+  assign current_pc  = w0_pc;
+  assign instruction = w0_instruction;
   for (genvar i = 0; i < T; i++) begin : thread
     logic [DATA_BITS-1:0] rs_data, rt_data, alu_out, lsu_out;
-    assign rs_data = warp[0].thread[i].rs_data;
-    assign rt_data = warp[0].thread[i].rt_data;
-    assign alu_out = warp[0].thread[i].alu_res;
-    assign lsu_out = warp[0].thread[i].lsu_out;
+    assign rs_data = t0_rs[i];
+    assign rt_data = t0_rt[i];
+    assign alu_out = t0_alu[i];
+    assign lsu_out = t0_lsu[i];
   end
 endmodule

@@ -1,5 +1,5 @@
 """End-state pictures for One step: python3 gen.py writes <module>.svg, alu-matadd.svg and the four
-beyond-tinygpu clock strips here (from traces.json; refresh it with node trace.js <path to build-a-gpu>).
+beyond-tinygpu clock strips here (from traces.json, recorded from the RTL by trace_rtl.py; see its docstring).
 
 <module>.svg zooms in three times: the GPU, one core, then the finished module with its ports.
 Same style and colours as docs/img/architecture.svg. Earlier drafts are in drafts/.
@@ -226,7 +226,7 @@ def matadd():
 
 
 # Steps 13-16 change *when* things happen, not which boxes exist. Their pictures are clock strips
-# recorded by trace.js from the simulator behind Keep the ALUs Busy: nothing here is drawn by hand.
+# recorded by trace_rtl.py from the RTL, on the benches the step tests use: nothing here is drawn by hand.
 import json
 ST = {"F": ("mem", "fetch"), "M": ("off", "memory"), "E": ("cmp", "math"), "e": ("box", "execute"),
       "D": ("dim", "decode"), "R": ("dim", "request"), "W": ("dim", "wait"), "U": ("dim", "update")}
@@ -267,7 +267,7 @@ def side(s, y, head, d, n, total=True):
 
 def stage_key(s, y, extra=()):
     x = 32
-    for k, n in [("mem", "F fetch"), ("dim", "D R W U decode, request, wait, update"), ("cmp", "E math in the ALUs"), ("box", "e execute, no math")] + list(extra):
+    for k, n in [("mem", "F fetch"), ("dim", "D R W U decode, request, wait, update"), ("cmp", "E the ALUs compute"), ("box", "e execute, ALUs idle")] + list(extra):
         s.r(x, y - 12, 16, 16, k, sw=2 if k == "cmp" else 1); s.t(x + 24, y + 1, n, 12.5); x += 36 + len(n) * 7.6
     return x
 
@@ -282,7 +282,7 @@ def page(mid, title, sub, parts, lines, h, key=True):
         s.r(470, y - 12, 16, 16, "cmp"); s.t(494, y + 1, "the instruction the lane runs", 12.5)
     y += 34
     for l in lines: s.t(32, y, l, 14); y += 24
-    s.t(32, y + 6, "From build-a-gpu/sim.js: the ball (255 threads, 25 instructions) on 2 cores x 4 lanes, 10-clock memory. Strips show core 0.", 11.5, fill=MUTE)
+    s.t(32, y + 6, "Recorded from the RTL by trace_rtl.py: the worked answers, one core of 4 lanes, the ball (255 threads, 25 instructions), memory that answers in 10 clocks.", 11.5, fill=MUTE)
     s.h = y + 22
     s.save(f"{mid}.svg")
 
@@ -293,10 +293,10 @@ def beyond():
     c = D["cache"]
     page("cache", "Instruction cache", "Fetch each instruction from program memory once, then from a cache next to the core",
          [lambda s, y: side(s, y, "Before: every fetch is a trip to program memory", c["before"], 48),
-          lambda s, y: side(s, y, "After: a 32-line instruction cache per core", c["after"], 48)],
-         [f"Before, MUL R3 waits {fetch(c['before'])} clocks for its fetch: program memory takes 10, and the 2 cores share its one channel.",
+          lambda s, y: side(s, y, "After: a 32-line instruction cache in front of the core", c["after"], 48)],
+         [f"Before, MUL R3 waits {fetch(c['before'])} clocks for its fetch: 10 in program memory, the rest passing through the memory controller.",
           f"After, the first block fills the cache with all 25 instructions; every later block finds them there, so a fetch takes {fetch(c['after'])} clocks.",
-          f"Measure: {c['before']['clocks']:,} -> {c['after']['clocks']:,} clocks, the biggest single gain."], 0)
+          f"Measure: {c['before']['clocks']:,} -> {c['after']['clocks']:,} clocks, the biggest single gain. The cost: 32 lines of 16 bits, their tags and valid bits."], 0)
     p = D["pipeline"]
     starts = lambda d: [next(c0 for c0, _, w in r["segs"] if w == "D") for r in d["rows"] if any(w == "D" for _, _, w in r["segs"])]
     gap_ = lambda d: (lambda st: round((st[-1] - st[0]) / (len(st) - 1)))(starts(d))
@@ -305,17 +305,21 @@ def beyond():
           lambda s, y: side(s, y, "After: the fetcher works one instruction ahead", p["after"], 48)],
          [f"Before, an instruction starts every {gap_(p['before'])} clocks: its fetch begins only after the one above has updated.",
           f"After, each fetch overlaps the instruction above it, so one starts every {gap_(p['after'])} clocks.",
-          f"Measure: {p['before']['clocks']:,} -> {p['after']['clocks']:,} clocks. Skipping empty WAITs later brings 4 warps to 1,579."], 0)
+          f"Measure: {p['before']['clocks']:,} -> {p['after']['clocks']:,} clocks. When the word fetched ahead is the right one, UPDATE goes straight to DECODE."], 0)
     w = D["warps"]
     math = lambda d: sum(k for r in d["rows"] if r["name"].startswith("ALU") for _, k, _ in r["segs"])
-    page("warps", "Warp scheduling", "Four groups of threads take turns, so the ALUs stop sitting idle",
+    page("warps", "Warp scheduling", "Two groups of threads take turns on the same four ALUs, so they sit idle less",
          [lambda s, y: side(s, y, "Before: one warp per core", w["before"], 60),
-          lambda s, y: side(s, y, "After: 4 warps per core share its decoder and ALUs", w["after"], 60)],
-         [f"Before, the ALUs do math in {math(w['before'])} of these 60 clocks; the rest of the time one warp is fetching, decoding or waiting.",
-          f"After, while one warp decodes or waits, another executes: math in {math(w['after'])} of 60 clocks.",
-          f"Measure: {w['before']['clocks']:,} -> {w['after']['clocks']:,} clocks, with the same 8 ALUs."], 0)
+          lambda s, y: side(s, y, "After: 2 warps share the core's 4 ALUs and its instruction cache", w["after"], 60)],
+         [f"Before, the ALUs compute in {math(w['before'])} of these 60 clocks; the rest of the time the one warp is fetching, decoding or waiting.",
+          f"After, while one warp decodes or waits, the other executes: the ALUs compute in {math(w['after'])} of 60 clocks.",
+          f"Measure: {w['before']['clocks']:,} -> {w['after']['clocks']:,} clocks with the same 4 ALUs. The cost: a second warp's registers, PCs, decoder and fetch-ahead."], 0)
     v = D["divergence"]; blk = v["block"]; wl = v["wrongLanes"]
     masked = max(k for r in v["after"]["rows"] for _, k, x in r["segs"] if x == "masked")
+    waits = [i for i, r in enumerate(v["after"]["rows"]) if any(x == "masked" for _, _, x in r["segs"])]
+    runs = [i for i in range(4) if i not in waits]
+    nums = lambda ls: ", ".join(map(str, ls))
+    inside = any(x == "CONST R11, 250" for _, _, x in v["after"]["rows"][wl[0]]["segs"])
 
     def balls(s, y):
         for i, (lab, mem) in enumerate([(f"Before: {v['before']['wrong']} of 256 pixels wrong (red)", v["before"]["mem"]),
@@ -335,13 +339,14 @@ def beyond():
         def f(s, y):
             s.t(32, y, head, 15, bold=True)
             s.t(X1, y, f"{d['clocks']:,} clocks for the whole ball", 14, "end", True)
-            return strip(s, y + 14, d["rows"], d["n"], d["from"])
+            return strip(s, y + 14, d["rows"], max(v["before"]["n"], v["after"]["n"]), d["from"])   # one scale for both
         return f
     page("divergence", "Branch divergence", "When threads disagree at BRzp, run each side with the others masked off",
-         [lane_side(f"Before: one PC per core, so every lane follows lane 0", v["before"], True),
+         [lane_side(f"Before: tiny-gpu's core, one PC, so every lane follows lane 0", v["before"], True),
           lane_side(f"After: each lane has its own PC; the core runs the lowest one", v["after"], True), balls],
-         [f"Before, pixels {', '.join(str(blk*4+j) for j in wl)} are outside the ball but follow lane 0 into CONST R11, 250.",
-          f"After, lanes {', '.join(map(str, wl))} wait masked for {masked} clocks, then all four rejoin at STR.",
+         [(f"Before, pixel{'s' if len(wl) > 1 else ''} {nums([blk*4+j for j in wl])} {'are' if len(wl) > 1 else 'is'} inside the ball, but lane 0 is outside and jumps to DONE, and every lane follows it."
+           if inside else f"Before, pixels {nums([blk*4+j for j in wl])} are outside the ball but follow lane 0 into CONST R11, 250."),
+          f"After, lane{'s' if len(waits) > 1 else ''} {nums(waits)} wait masked for {masked} clocks while lane{'s' if len(runs) > 1 else ''} {nums(runs)} run{'' if len(runs) > 1 else 's'} the ball's four instructions; all four rejoin at STR.",
           f"Measure: {v['before']['wrong']} -> {v['after']['wrong']} wrong pixels, for {v['after']['clocks'] - v['before']['clocks']} more clocks ({v['before']['clocks']:,} -> {v['after']['clocks']:,})."], 0, key=False)
 
 
@@ -371,17 +376,16 @@ def tapeout():
     s.t(380, y + 16, "+ clk, ena,", 12.5, "middle", fill=MUTE)
     s.t(380, y + 34, "rst_n (0 = reset)", 12.5, "middle", fill=MUTE)
     # chip
-    s.panel(480, 120, 588, 440, "tt_um_beyond_tinygpu (3x2 tiles, sky130)", "box")
+    s.panel(480, 120, 588, 440, "tt_um_beyond_tinygpu (8x2 tiles, sky130)", "box")
     s.r(500, 170, 150, 110, "ctl", "synchronizers\n2 flip-flops\neach + edge\ndetect", 13)
     s.r(500, 300, 150, 120, "ctl", "bridge\nIDLE PROG_LO\nPROG_HI DATA_RD\nWR_ADDR WR_DATA\nACK", 12.5)
     s.r(500, 440, 150, 50, "sto", "lo: low byte", 13)
-    s.panel(690, 170, 358, 360, "gpu_inst: 1 core x 4 threads", "cmp")
+    s.panel(690, 170, 358, 360, "gpu_inst: gpu_chip", "cmp")
     s.r(710, 220, 150, 50, "ctl", "DCR, dispatcher", 13)
-    s.r(880, 220, 150, 50, "ctl", "scheduler", 13)
-    s.r(710, 290, 150, 50, "mem", "fetcher", 13)
-    s.r(880, 290, 150, 50, "ctl", "decoder", 13)
-    for i in range(4):
-        s.r(710 + i * 82, 360, 74, 90, "cmp", f"thread {i}\nALU\nregs\nLSU, PC", 12)
+    s.r(880, 220, 150, 50, "mem", "32-line cache", 13)
+    for w in range(2):
+        s.r(710 + w * 170, 290, 150, 60, "ctl", f"warp {w}: stages,\nfetch-ahead, decoder,\n4 x regs, LSU, PC", 11.5)
+    s.r(710, 370, 320, 80, "cmp", "4 ALUs, shared by the two warps", 13)
     s.r(710, 465, 320, 45, "mem", "memory controllers: 1 channel each", 13)
     s.a(650, 345, 690, 345); s.a(690, 380, 650, 380)
     s.t(670, 337, "ready", 11, "middle", fill=MUTE); s.t(670, 398, "valid", 11, "middle", fill=MUTE)

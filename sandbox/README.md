@@ -56,30 +56,31 @@ Steps 13–16 add what tiny-gpu leaves out, on one core running a 255-thread ker
 clock cycles before and after each one (30,849 for tiny-gpu's design, 4,907 after step 16).
 Step 17 fits the step 16 core to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pins, and a layout built in GitHub Actions.
 
-| # | Step | What it does | Lessons |
-|---|---|---|---|
-| 1 | ALU | Adds, subtracts, multiplies, divides, compares. One per thread. | yes |
-| 2 | Registers | Each thread's 16 small memory slots. | yes |
-| 3 | Decoder | Reads a 16-bit instruction and says what to do. | yes |
-| 4 | PC (program counter) | Picks the next instruction, and when to jump. | yes |
-| 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. | yes |
-| 6 | Fetcher | Gets the next instruction from program memory. | yes |
-| 7 | Memory controller | Lets many threads share a few memory ports. | yes |
-| 8 | DCR (device control register) | Holds how many threads to launch. | yes |
-| 9 | Scheduler | Steps a core through each instruction's stages. | yes |
-| 10 | Dispatcher | Hands groups of threads to the cores. | yes |
-| 11 | Core | Wires one scheduler to four threads. | yes |
-| 12 | GPU | Two cores and memory. Runs the 8-number add. | yes |
-| 13 | Divergence | A PC per thread, so threads can take different sides of a branch. | yes |
-| 14 | Cache | Keeps 32 instructions next to the core. | yes |
-| 15 | Pipelining | Fetches the next instruction while this one runs. | yes |
-| 16 | Warps | Two groups of threads take turns on the same ALUs. | yes |
-| 17 | Tapeout | Fits your step 16 core to a chip's 24 pins; the free tools draw its layout. | yes |
+| # | Step | What it does |
+|---|---|---|
+| 1 | ALU | Adds, subtracts, multiplies, divides, compares. One per thread. |
+| 2 | Registers | Each thread's 16 small memory slots. |
+| 3 | Decoder | Reads a 16-bit instruction and says what to do. |
+| 4 | PC (program counter) | Picks the next instruction, and when to jump. |
+| 5 | LSU (load/store unit) | Loads from and stores to memory, then waits. |
+| 6 | Fetcher | Gets the next instruction from program memory. |
+| 7 | Memory controller | Lets many threads share a few memory ports. |
+| 8 | DCR (device control register) | Holds how many threads to launch. |
+| 9 | Scheduler | Steps a core through each instruction's stages. |
+| 10 | Dispatcher | Hands groups of threads to the cores. |
+| 11 | Core | Wires one scheduler to four threads. |
+| 12 | GPU | Two cores and memory. Runs the 8-number add. |
+| 13 | Divergence | A PC per thread, so threads can take different sides of a branch. |
+| 14 | Cache | Keeps 32 instructions next to the core. |
+| 15 | Pipelining | Fetches the next instruction while this one runs. |
+| 16 | Warps | Two groups of threads take turns on the same ALUs. |
+| 17 | Tapeout | Fits your step 16 core to a chip's 24 pins; the free tools draw its layout. |
 
 ## Reference
 
 - `course.json`: the steps and their parts, in order.
-- `guide/`: the lessons; `guide/end/`: the finished-part pictures.
+- `guide/`: the lessons; `guide/end/`: the finished-part pictures, drawn by `gen.py`. The clock strips
+  for steps 13–16 are recorded from the worked answers by `trace_rtl.py`, on the same benches the tests use.
 - `tests/`: one test file per part.
 - `solutions/`: a worked answer for every step. `make solutions` runs every test on them.
 - `tests/bench/`: for steps 13–16, a one-core GPU built from this step's module next to one built

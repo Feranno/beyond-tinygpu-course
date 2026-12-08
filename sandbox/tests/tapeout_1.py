@@ -29,7 +29,8 @@ async def test_reset_is_active_low(dut):
     assert int(dut.gpu_inst.reset.value) == 0, "rst_n is 1 (running), so the GPU's reset should be 0. Invert it: reset = !rst_n."
     dut.rst_n.value = 0
     await FallingEdge(dut.clk)
-    assert int(dut.gpu_inst.reset.value) == 1, "rst_n is 0, so the GPU's reset should be 1."
+    await FallingEdge(dut.clk)                      # one clock: the reset may pass through a flip-flop
+    assert int(dut.gpu_inst.reset.value) == 1, "rst_n has been 0 for a clock, so the GPU's reset should be 1."
 
 
 @cocotb.test()

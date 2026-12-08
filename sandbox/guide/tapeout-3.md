@@ -52,24 +52,29 @@ The run's summary shows the **cell count** and the **utilization**: how full the
 
 ## What the first build said
 
-The worked answer has been through this, and the end state above shows the chip it made. What happened:
+The worked answer has been through this. The end state shows the first chip, tiny-gpu's 1-core design; the last row below is your step 16 core. What happened:
 
 | Try | Size | What the log said |
 |---|---|---|
 | 1 | 2x2 tiles, 335 × 226 µm | Synthesis: 5,385 cells, 63,900 µm². Placement: `[GPL-0301] Utilization 103.468 % exceeds 100%`. Too full. |
-| 2 | 3x2 tiles, 509 × 226 µm | Flow complete in about 25 minutes. |
+| 2 | 3x2 tiles, 509 × 226 µm | Flow complete in about 25 minutes. That was tiny-gpu's 1-core design, before steps 13 to 16. |
+| 3 | 8x2 tiles, 1,378 × 226 µm, the step 16 core | Synthesis: 12,419 cells, 154,334 µm². At the template's 20 ns clock, 77 endpoints missed setup; after placement and repair, diode insertion: `[DPL-0036] Detailed placement failed`. No room left for the antenna diodes. |
+| 4 | same, clock 100 ns (the 10 MHz `info.yaml` asks for), density 55% | Setup met. Still `DPL-0036`, on 3 cells. |
+| 5 | same, reset through a flip-flop | Flow complete; antenna repair took 117 violations to 0. Precheck and the gate-level test pass. |
 
-The 3x2 chip, from the run's `metrics.csv`:
+Try 5's hold buffers (2,654) were as many as try 4's, so the reset change wasn't what fixed placement: antenna repair converged this time and didn't before. The margin is thin. If a change to your GPU brings `DPL-0036` back, lower `PL_TARGET_DENSITY_PCT` or make the GPU smaller (a 16-line cache saves about 400 flip-flops).
 
-- **8,798 cells**: the 5,385 from synthesis plus about 3,400 the tools added. Most of those are buffers that strengthen long wires and delay paths that are too fast (`hold_buffer`: 934), and the clock tree (159 clock buffers for 1,027 flip-flops).
-- **76% full**, 249 mm of wire on metal 1 to 4, about 4 mW.
-- **Checks:** 0 shape-rule (DRC) errors; the layout matches the netlist (LVS); the gate-level test runs `matadd` and passes.
-- **Timing:** 7.2 ns to spare at 20 ns on a typical chip, so it would run at about 75 MHz. On a slow chip at 100 °C it misses 20 ns by 1.8 ns: about 45 MHz. `info.yaml` asks for 10 MHz, so that's fine.
+The 8x2 chip, from the run's log:
+
+- **12,419 cells from synthesis**, 2,873 of them flip-flops: 61,110 of the 154,334 µm².
+- **The tools added** 1,579 buffers for long, heavily loaded wires and 2,654 hold buffers, which delay paths that are too fast. That's nearly one hold buffer per flip-flop.
+- **51% full** after the floorplan, 747 mm of wire.
+- **Checks:** precheck passes; the gate-level test runs `matadd`, the diverging threshold kernel and the first fetches on the finished netlist, and passes.
 
 ## Reading the result
 
 - **Too full?** Placement fails, or the summary says utilization is over about 70%. Go up a size in `info.yaml` (2x2 → 3x2 → 4x2) or make the GPU smaller.
-- **Setup violation?** A path is too slow for 20 ns. Raise `CLOCK_PERIOD` in `src/config.json` (40 = 25 MHz). The host is much slower than either.
+- **Setup violation?** A path is too slow for the clock. `CLOCK_PERIOD` in `src/config.json` is in ns: tt-beyond-tinygpu uses 100 (10 MHz), the speed `info.yaml` declares. The host is much slower than that.
 - **Precheck fails?** Its log says which rule broke.
 
 ## Making it real

@@ -30,7 +30,10 @@ module tt_um_beyond_tinygpu (
   input  wire       rst_n       // 0 = reset
 );
   localparam int DW = 8, AW = 8, PW = 16;
-  wire reset = !rst_n;
+  // Reset through one flip-flop: rst_n comes from off the chip, not on our clock. Registered, every
+  // flip-flop in the GPU leaves reset on the same clock edge.
+  logic reset;
+  always_ff @(posedge clk) reset <= !rst_n;
 
   // ---- part 1: the GPU, one core of 4 threads, one memory channel of each kind -------------
   logic start, done, dcr_we;

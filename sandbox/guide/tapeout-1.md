@@ -27,7 +27,7 @@ Your code says **what** the GPU does. A chip needs **where**: where each transis
 
 Steps 2 to 7 run as one command, **LibreLane** (it used to be called OpenLane). The factory's rules come from the **PDK** (process design kit) for SkyWater's 130 nm process, **sky130**: the first one anybody could download for free, in 2020.
 
-Your GPU has been through exactly this. The second picture in the end state above is the result: beyond-tinygpu's real layout, 0.51 × 0.23 mm, 8,798 cells and 249 mm of wire. Up close it's rows of cells, criss-crossed by metal. The original tiny-gpu went through the same tools; its layout is 0.3 mm on a side.
+GPUs from this course have been through exactly this. The second picture in the end state above is the first one: tiny-gpu's 1-core design from step 12, laid out at 0.51 × 0.23 mm, 8,798 cells and 249 mm of wire. Your step 16 core needs the largest size, 8x2 tiles (1.38 × 0.23 mm); part 3 has its numbers. Up close it's rows of cells, criss-crossed by metal. The original tiny-gpu went through the same tools; its layout is 0.3 mm on a side.
 
 ## Why a wrapper?
 
@@ -90,10 +90,11 @@ So `uio_oe` is `8'b1000_1111`: bits 7, 3, 2, 1 and 0 are outputs.
 
 ## The SystemVerilog you need
 
-**Inverting reset.** Your GPU's `reset` is 1 to reset. Tiny Tapeout's `rst_n` is 0 to reset:
+**Inverting reset.** Your GPU's `reset` is 1 to reset. Tiny Tapeout's `rst_n` is 0 to reset. It also comes from off the chip, not on your clock, so pass it through one flip-flop: then every flip-flop in the GPU leaves reset on the same clock edge.
 
 ```systemverilog
-wire reset = !rst_n;
+logic reset;
+always_ff @(posedge clk) reset <= !rst_n;
 ```
 
 **Synchronizers.** The host changes its pins whenever it likes, not on your clock. If a pin changes just as the clock ticks, a flip-flop can be caught halfway and hover between 0 and 1 for a moment (**metastability**). Two flip-flops in a row give it a whole clock to settle before anything uses it:
@@ -124,7 +125,7 @@ wire _unused = &{ena, uio_in[7], uio_in[3:0], 1'b0};
 
 Write `module tt_um_beyond_tinygpu` with the ports above. Inside:
 
-1. `wire reset = !rst_n;`
+1. `reset`: `!rst_n` through one flip-flop.
 2. Your GPU, named **`gpu_inst`**: the module `gpu_chip` in `tests/bench/gpu_chip.sv`. It is your step 16 warp core with a DCR, a dispatcher and two memory controllers around it, the same as your step 12 GPU but with one core, one program channel and one data channel. It has no parameters; its ports are your step 12 GPU's, one bit or one byte wide. Declare a `logic` for each of its memory wires; parts 2 and 3 use them. For now, tie the readies to 0.
 3. `start`: `uio_in[4]` through a synchronizer.
 4. `dcr_write_enable`: a one-clock pulse on each rising edge of `uio_in[6]`, synchronized first. `dcr_write_data`: `ui_in`.
@@ -141,7 +142,7 @@ The tests compile your file with your own modules from steps 1 to 16 (`alu.sv` t
 
 ## Common mistakes
 
-- **Reset the wrong way round.** `reset = rst_n` holds the GPU in reset forever.
+- **Reset the wrong way round.** `reset <= rst_n` holds the GPU in reset forever.
 - **Using `dcr_s[1]` directly as the write enable.** It's 1 for several clocks: fine for a thread count, but the same habit breaks `strobe` in part 2, where one edge must mean one byte.
 - **A different instance name.** The test looks inside `gpu_inst`.
 - **Leaving outputs undriven.** An output nothing drives is z, and the test fails. On a chip it would float.

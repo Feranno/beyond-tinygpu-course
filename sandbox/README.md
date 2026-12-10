@@ -1,60 +1,78 @@
 # Sandbox: build a GPU yourself, one tested step at a time
 
-You write a small GPU in SystemVerilog (a language for describing circuits), one
-module at a time. A page in your browser runs real tests on your code and tells you
-what's wrong. It's for programmers who want to learn how a GPU works by building
-one; you don't need hardware experience.
+You write a small GPU in SystemVerilog, one module at a time. A page in your browser
+runs real tests on your code and says what's wrong. You don't need hardware experience.
 
-After a short setup (below), `make playground` opens it. Every step has lessons, a diagram of
-the finished part and a worked answer.
+Where it ends, and what's left to improve: [GOALS.md](GOALS.md).
 
-![A 1-bit result fails two tests, the result is widened to 8 bits, and both tests pass](media/fail-fix-pass.gif)
+## Start in 2 minutes
 
-*Step 1: the ALU, the part that does the arithmetic. The test explains the failure:
-"2 + 3 should be 5, but result is 1." Widen `result` to 8 bits and both tests pass.*
-
-## Quick start
-
-On Linux or macOS:
+You need Python 3, Icarus Verilog 12+ and cocotb 2.x. From a terminal:
 
 ```sh
 git clone https://github.com/Feranno/beyond-tinygpu && cd beyond-tinygpu
-sudo apt install iverilog   # the simulator (macOS: brew install icarus-verilog)
-pip install cocotb          # the Python test runner (a .venv in the repo is used if present)
-make playground             # opens http://127.0.0.1:8765 in your browser
+brew install icarus-verilog                          # Linux: sudo apt install iverilog
+python3 -m venv .venv && .venv/bin/pip install cocotb
+make playground                                      # opens http://127.0.0.1:8765
 ```
 
-The page opens on step 1, the ALU. Your code goes in `sandbox/alu.sv`; the page
-saves it there.
+`make playground` uses the `.venv`, so you never activate it. On macOS you can also
+double-click `Playground.command` in Finder.
 
-## Every step starts with the finished part
+If something is missing, the page says what and how to install it.
 
-![Four ALUs, one per thread, each adding its own pair of numbers on the same clock](media/end-state-alu.png)
+## Coming back
 
-*Before you write anything, you see the part at work. A GPU runs the same program as
-many threads, each on its own numbers. Here four threads' ALUs add four pairs at once:
-part of `matadd`, the small test program that adds two lists of 8 numbers.*
+```sh
+cd beyond-tinygpu
+make playground        # opens on the first step you haven't finished
+```
 
-## The tests decide when you move on
+Your work is already saved. Each step's code is a file in `sandbox/` (`alu.sv`,
+`registers.sv`, …), and `sandbox/progress.json` records which parts pass. The page
+writes both when you press **Save** (⌘S) or **Run tests**, and when you close the tab.
 
-Each step is split into short parts (three for the ALU). Press **Run tests** (or ⌘↵) and the page compiles
-your file with Icarus Verilog and tests it with cocotb, in about a second. A failure
-says what went wrong in numbers. A pass unlocks the next part, and every run checks
-the earlier parts again.
+**Get the latest lessons without losing your work.** The first time only, put your
+work on its own branch:
 
-## Stuck? Every step has an answer
+```sh
+git switch -c my-gpu
+```
 
-The **Solution** button shows working code over your editor without changing your
-file. Open it after you pass, or when one detail has you stuck: it's the whole
-answer, not a hint.
+After that, whenever you want to update:
+
+```sh
+git add sandbox && git commit -m "my progress"
+git pull origin main
+```
+
+If you deleted `.venv`, run the `python3 -m venv` line above again. To carry your work to
+another computer, push `my-gpu` to your own fork of the repo.
+
+## Your first 60 seconds
+
+1. The page opens on step 1, the ALU. Your code is `sandbox/alu.sv`; the page saves it there.
+2. Press **Run tests** (⌘↵). The first run fails on purpose: "2 + 3 should be 5, but result is 1."
+3. Widen `result` to 8 bits and run again. Both tests pass, and the next part unlocks.
+
+That loop is the whole course: read the lesson, write the module, run the tests.
+
+## How it works
+
+- **Tests decide when you move on.** Each step has up to three short parts. A run compiles
+  your file with Icarus Verilog and tests it with cocotb in about a second. A pass
+  unlocks the next part, and every run checks the earlier parts again.
+- **Every step starts with the finished part.** Before you write anything, a diagram
+  shows the module at work.
+- **Stuck?** The **Solution** button shows a working answer over your editor without
+  changing your file. It's the whole answer, not a hint.
 
 ## The 17 steps
 
-Steps 1–12 rebuild [tiny-gpu](https://github.com/adam-maj/tiny-gpu), a small
-open-source teaching GPU. At step 12 yours adds two lists of 8 numbers on 2 cores.
-Steps 13–16 add what tiny-gpu leaves out, on one core running a 255-thread kernel: the test counts
-clock cycles before and after each one (30,849 for tiny-gpu's design, 4,907 after step 16).
-Step 17 fits the step 16 core to a real chip: [Tiny Tapeout](https://tinytapeout.com)'s 24 pins, and a layout built in GitHub Actions.
+Steps 1–12 rebuild [tiny-gpu](https://github.com/adam-maj/tiny-gpu); at step 12 yours
+adds two lists of 8 numbers on 2 cores. Steps 13–16 add what tiny-gpu leaves out, and
+the tests count clock cycles on a 255-thread kernel: 30,849 for tiny-gpu's design,
+4,907 after step 16. Step 17 fits your core to [Tiny Tapeout](https://tinytapeout.com)'s 24 pins.
 
 | # | Step | What it does |
 |---|---|---|
@@ -74,24 +92,25 @@ Step 17 fits the step 16 core to a real chip: [Tiny Tapeout](https://tinytapeout
 | 14 | Cache | Keeps 32 instructions next to the core. |
 | 15 | Pipelining | Fetches the next instruction while this one runs. |
 | 16 | Warps | Two groups of threads take turns on the same ALUs. |
-| 17 | Tapeout | Fits your step 16 core to a chip's 24 pins; the free tools draw its layout. |
+| 17 | Tapeout | Fits your step 16 core to a chip's 24 pins; free tools draw its layout. |
 
-## Reference
+## Without the browser
 
-- `course.json`: the steps and their parts, in order.
-- `guide/`: the lessons; `guide/end/`: the finished-part pictures, drawn by `gen.py`. The clock strips
-  for steps 13–16 are recorded from the worked answers by `trace_rtl.py`, on the same benches the tests use.
-- `tests/`: one test file per part.
-- `solutions/`: a worked answer for every step. `make solutions` runs every test on them.
-- `tests/bench/`: for steps 13–16, a one-core GPU built from this step's module next to one built
-  from the step before, so the last test of each step measures the difference in clock cycles
-  against a memory that answers in 10 clocks. Each worked answer matches `solutions/rtl/` clock for
-  clock; yours passes within 10%. For step 17, `gpu_chip.sv`: the chip's GPU around your warp core.
-- `progress.json`: which parts pass. The page updates it.
-- `media/`: the pictures in this README.
-
-The same tests from a terminal:
+Run the same tests from a terminal:
 
 ```sh
-make -C sandbox sim TASK=alu TESTS=alu_1,alu_2
+PATH=$PWD/.venv/bin:$PATH make -C sandbox sim TASK=alu TESTS=alu_1,alu_2
 ```
+
+Add `SRC=solutions` to test the worked answer instead of your file, or run
+`make -C sandbox solutions` to test every worked answer.
+
+## What's in this folder
+
+- `course.json`: the steps and their parts, in order.
+- `guide/`: the lessons and finished-part diagrams.
+- `tests/`: one test file per part. `tests/bench/` holds the benches that measure
+  clock cycles for steps 13–16 (yours passes within 10% of the worked answer) and the
+  chip wrapper for step 17.
+- `solutions/`: a worked answer for every step.
+- `progress.json`: which parts pass. The page updates it.

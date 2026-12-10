@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">One step</div>
+  <button class="brand" id="btn-home" title="All 17 steps and what each one teaches">One step</button>
   <div class="filepath" id="where"></div>
   <div class="spacer"></div>
   <button id="btn-theme" class="ghost"></button>
@@ -19,14 +19,17 @@
 
 <div id="banner" class="banner" hidden></div>
 
+<main id="home" class="home" hidden aria-label="The course"></main>
+
 <div id="os-main">
   <section id="lesson" class="guide" aria-label="This part"></section>
 
   <section id="work" class="pane">
     <div class="tabs">
-      <div class="tab" id="file-tab">sandbox/</div>
+      <div class="tab" id="file-tab">course/</div>
       <div class="spacer"></div>
       <div class="lint" id="lint"></div>
+      <label class="auto" title="Run the tests each time you pause typing and the file compiles"><input type="checkbox" id="auto" checked> run as I type</label>
       <button id="btn-solution" class="ghost" title="Show or hide the worked solution. Your file isn't changed." hidden>Solution</button>
       <button id="btn-save" class="ghost" title="Save (⌘S)">Save</button>
       <button id="btn-run" class="primary" title="Save and run the tests (⌘↵)">Run tests <kbd>⌘↵</kbd></button>

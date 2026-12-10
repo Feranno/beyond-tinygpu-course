@@ -1,4 +1,4 @@
-"""Small helpers shared by the sandbox tests."""
+"""Small helpers shared by the course tests."""
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer

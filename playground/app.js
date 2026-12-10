@@ -1,5 +1,5 @@
-// One step: build your own GPU in sandbox/, one module and one part at a time.
-// Talks to playground/sandbox.py through /api/sandbox/*.
+// One step: build your own GPU in course/, one module and one part at a time.
+// Talks to playground/course.py through /api/course/*.
 "use strict";
 
 const $ = (s) => document.querySelector(s);
@@ -11,11 +11,13 @@ const inline = (s) => esc(s)
   .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 
 const S = {
-  st: null,          // /api/sandbox state
+  st: null,          // /api/course state
   step: null,        // id of the step on screen
   part: null,        // part number on screen
   content: null, saved: null,
   errors: [], run: null, running: false,
+  home: true,        // the course page with every step's objective; the app opens on it
+  lastRun: null,     // the file text the tests last ran on, so a pause without changes doesn't rerun them
 };
 
 async function api(path, body) {
@@ -84,7 +86,7 @@ const firstOpenPart = (s) => {
 };
 
 async function loadState(keepView) {
-  S.st = await api("/api/sandbox");
+  S.st = await api("/api/course");
   if (!keepView || !S.step) {
     S.step = S.st.current;
     const s = stepOf(S.step);
@@ -115,7 +117,7 @@ function renderLadder() {
   }
   $("#ladder").innerHTML = h;
   const k = steps.indexOf(s);
-  $("#where").textContent = `Step ${k + 1} of ${steps.length}: ${s.title}` + (S.part && s.written && S.part <= s.parts.length ? ` · part ${S.part} of ${s.parts.length}` : "");
+  $("#where").textContent = S.home ? "" : `Step ${k + 1} of ${steps.length}: ${s.title}` + (S.part && s.written && S.part <= s.parts.length ? ` · part ${S.part} of ${s.parts.length}` : "");
 }
 
 $("#ladder").addEventListener("click", async (ev) => {
@@ -133,10 +135,66 @@ $("#ladder").addEventListener("click", async (ev) => {
   }
 });
 
+// ------------------------------------------------------------ home: the end state, then every step's objective
+
+function renderHome() {
+  const steps = S.st.steps;
+  const total = steps.reduce((a, s) => a + s.parts.length, 0);
+  const done = steps.reduce((a, s) => a + s.done_parts.filter(Boolean).length, 0);
+  const cur = stepOf(S.st.current), ck = steps.indexOf(cur), cp = Math.min(firstOpenPart(cur), cur.parts.length);
+  const row = (s, k) => {
+    const cls = s.complete ? "done" : s.id === S.st.current ? "now" : s.unlocked ? "" : "locked";
+    const pips = s.done_parts.map((d) => (d ? "✓" : "·")).join("");
+    return `<li class="${cls}"><button data-home-step="${s.id}" ${s.unlocked || s.complete ? "" : "disabled"}>
+      <span class="num">${k + 1}</span><span class="t"><b>${esc(s.title)}</b><span>${esc(s.objective || s.why)}</span></span>
+      <span class="pips" aria-label="${s.done_parts.filter(Boolean).length} of ${s.parts.length} parts pass">${pips}</span></button></li>`;
+  };
+  const group = (from, to) => steps.slice(from, to).map((s, j) => row(s, from + j)).join("");
+  $("#home").innerHTML = `<div class="home-in">
+    <h1>Build a GPU yourself, one tested part at a time</h1>
+    <p class="end">At the end, your GPU draws the ball in <b>4,907 cycles</b> with every pixel right.
+      tiny-gpu takes <b>30,849</b> and gets <b>46 pixels wrong</b>. Then your design is laid out as a chip.</p>
+    <div class="go"><button class="primary" id="btn-continue">Continue: step ${ck + 1}, ${esc(cur.title)}${cur.written ? `, part ${cp}` : ""}</button>
+      <span>${done} of ${total} parts pass</span></div>
+    <h2>Steps 1–12: tiny-gpu <span>· your GPU runs matadd (C = A + B) on 2 cores × 4 threads</span></h2>
+    <ol>${group(0, 12)}</ol>
+    <h2>Steps 13–17: beyond tiny-gpu <span>· each adds one thing and is measured on the ball</span></h2>
+    <ol>${group(12, steps.length)}</ol>
+    <p class="after">After step 17: the open problems in <code>course/GOALS.md</code>. None has an answer yet.</p>
+  </div>`;
+}
+
+function showHome(on) {
+  S.home = on;
+  $("#home").hidden = !on;
+  $("#ladder").hidden = on;
+  $("#os-main").hidden = on;
+  if (on) { $("#where").textContent = ""; renderHome(); }
+}
+
+$("#home").addEventListener("click", async (ev) => {
+  const go = ev.target.closest("#btn-continue"), st = ev.target.closest("[data-home-step]");
+  if (!go && !(st && !st.disabled)) return;
+  S.step = go ? S.st.current : st.dataset.homeStep;
+  const s = stepOf(S.step);
+  S.part = s.written ? Math.min(firstOpenPart(s), s.parts.length) : null;
+  S.run = null;
+  showHome(false);
+  await openStep();
+  renderLadder();
+});
+
+$("#btn-home").addEventListener("click", async () => {
+  if (S.home) return;
+  await leaveFile();
+  await loadState(true);
+  showHome(true);
+});
+
 // ------------------------------------------------------------ the lesson column
 
 // Begin with the end in mind: what the finished module is and where it sits in the GPU.
-// The pictures are drawn by sandbox/guide/end/gen.py.
+// The pictures are drawn by course/guide/end/gen.py.
 const END = ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "mem_controller", "dcr", "scheduler", "dispatcher", "core", "gpu",
   "warps", "pipeline", "cache", "divergence", "tapeout"];
 function endState(s, open) {
@@ -159,7 +217,7 @@ async function renderLesson() {
     return;
   }
   const p = s.parts.find((x) => x.n === S.part) || s.parts[s.parts.length - 1];
-  const g = await api(`/api/sandbox/guide?step=${s.id}&part=${p.n}`);
+  const g = await api(`/api/course/guide?step=${s.id}&part=${p.n}`);
   el.innerHTML = endState(s, p.n === 1) + md(g.text);
 }
 
@@ -178,7 +236,7 @@ function dirty() { return S.content !== null && S.content !== S.saved; }
 
 function renderFileBar() {
   const s = stepOf(S.step);
-  $("#file-tab").textContent = `sandbox/${s.file}${dirty() ? " •" : ""}`;
+  $("#file-tab").textContent = `course/${s.file}${dirty() ? " •" : ""}`;
   const errs = S.errors.filter((e) => e.severity === "error").length;
   $("#lint").textContent = S.content === null ? "" : errs ? `${errs} error${errs > 1 ? "s" : ""}` : "compiles";
   $("#lint").className = "lint" + (errs ? " bad" : "");
@@ -190,7 +248,7 @@ function renderFileBar() {
 // The worked solution sits over the editor when toggled on; the file itself is never changed.
 async function loadSolution() {
   const s = stepOf(S.step), b = $("#btn-solution");
-  S.sol = await api(`/api/sandbox/solution?step=${s.id}`);
+  S.sol = await api(`/api/course/solution?step=${s.id}`);
   S.solution = S.sol.content;
   b.hidden = S.solution === null;
   showSolution(false);
@@ -214,7 +272,7 @@ $("#btn-solution").addEventListener("click", () => showSolution($("#solution").h
 async function openStep() {
   const s = stepOf(S.step);
   loadSolution();
-  const f = await api(`/api/sandbox/file?step=${s.id}`);
+  const f = await api(`/api/course/file?step=${s.id}`);
   S.content = S.saved = f.content;
   S.errors = [];
   const cr = $("#create");
@@ -234,7 +292,7 @@ async function openStep() {
 
 $("#create").addEventListener("click", async (ev) => {
   if (!ev.target.closest("#btn-create")) return;
-  const f = await api("/api/sandbox/create", { step: S.step });
+  const f = await api("/api/course/create", { step: S.step });
   S.content = S.saved = f.content;
   ed.value = f.content;
   $("#create").hidden = true;
@@ -251,8 +309,13 @@ function lintSoon(ms = 700) {
     if (S.content === null) return;
     const text = S.content;
     try {
-      const r = await api("/api/sandbox/check", { step: S.step, content: text });
-      if (text === S.content) { S.errors = r.errors; renderGutter(); renderFileBar(); if (!S.run) renderResults(); }
+      const r = await api("/api/course/check", { step: S.step, content: text });
+      if (text === S.content) {
+        S.errors = r.errors; renderGutter(); renderFileBar(); if (!S.run) renderResults();
+        // Tighter loop: once it compiles and you've paused, run the tests without a keypress (about 1.5 s).
+        const s = stepOf(S.step);
+        if ($("#auto").checked && s.written && s.unlocked && !r.errors.some((e) => e.severity === "error") && text !== S.lastRun) runTests(true);
+      }
     } catch (e) { /* the server may be busy running tests */ }
   }, ms);
 }
@@ -285,7 +348,7 @@ ed.addEventListener("keydown", (ev) => {
 
 async function save() {
   if (S.content === null || !dirty()) return;
-  await api("/api/sandbox/save", { step: S.step, content: S.content });
+  await api("/api/course/save", { step: S.step, content: S.content });
   S.saved = S.content;
   renderFileBar();
 }
@@ -299,16 +362,18 @@ async function leaveFile() {
 
 const pretty = (n) => n.replace(/^test_/, "").replace(/_/g, " ");
 
-async function runTests() {
+async function runTests(auto = false) {
   if (S.running || S.content === null) return;
   S.running = true;
+  S.lastRun = S.content;
   renderFileBar();
   const before = stepOf(S.step).done_parts.slice();
-  $("#results").innerHTML = `<div class="summary err"><span class="big">Compiling and running the tests…</span></div>
+  if (auto && S.run) $("#lint").textContent = "testing…";   // keep the last results on screen while it runs
+  else $("#results").innerHTML = `<div class="summary err"><span class="big">Compiling and running the tests…</span></div>
 `;
   try {
     const t0 = performance.now();
-    const r = await api("/api/sandbox/run", { step: S.step, content: S.content });
+    const r = await api("/api/course/run", { step: S.step, content: S.content });
     r.seconds = (performance.now() - t0) / 1000;
     S.saved = S.content;
     S.errors = r.errors;
@@ -321,6 +386,7 @@ async function runTests() {
   }
   S.running = false;
   renderLadder(); renderGutter(); renderFileBar(); renderResults();
+  if (S.content !== S.lastRun) lintSoon();       // you typed while it ran: check and run again
 }
 
 function renderResults() {
@@ -344,7 +410,13 @@ function renderResults() {
   else if (!r.tests.length) { cls = "err"; big = r.timed_out ? "Timed out" : "No tests ran"; }
   else if (!failed) { cls = "pass"; big = `All ${r.tests.length} tests pass`; }
   else { cls = "fail"; big = `${failed} of ${r.tests.length} tests fail`; }
-  let h = `<div class="summary ${cls}"><span class="big">${big}</span><span class="meta">${r.seconds ? r.seconds.toFixed(1) + " s" : ""}</span></div>`;
+  // This part's own tests: how many pass, so progress inside a part shows, not only when it all passes.
+  const mine = r.tests.filter((t) => t.module === `${s.id}_${S.part}`);
+  const minePass = mine.filter((t) => t.status === "pass").length;
+  const partLine = mine.length ? `part ${S.part}: ${minePass} of ${mine.length} · ` : "";
+  let h = `<div class="summary ${cls}"><span class="big">${big}</span><span class="meta">${partLine}${r.seconds ? r.seconds.toFixed(1) + " s" : ""}</span></div>`;
+  const mins = stuckMinutes(s, minePass);
+  if (mins >= 20) h += `<div class="stuck">${mins} minutes on part ${S.part} without a new passing test. Stop here and ask for one hint: tell Claude "stuck on ${s.id}_${S.part}".</div>`;
 
   if (r.newlyDone && r.newlyDone.length) {
     const open = firstOpenPart(s);
@@ -362,14 +434,19 @@ function renderResults() {
   if (r.errors.length) h += `<div class="section-title">Compiler</div>` + r.errors.map(errItem).join("");
   if (r.tests.length) {
     h += `<div class="section-title">Tests</div>`;
-    for (const t of r.tests) {
+    // Fix one thing at a time: the first failing test is open; the others are folded.
+    let first = true;
+    for (const t of [...r.tests].sort((a, b) => (a.status === "pass") - (b.status === "pass"))) {
       const part = (t.module || "").split("_").pop();
       h += `<div class="item ${t.status}"><div class="head"><span class="dot ${t.status}"></span>
         <span class="name">${esc(pretty(t.name))}</span><span class="when">part ${esc(part)} · ${t.status === "pass" ? "passed" : "failed"}</span></div>`;
-      if (t.status !== "pass") {
+      if (t.status !== "pass" && first) {
+        first = false;
         h += `<div class="body"><div class="msg">${inline(t.message)}</div>`;
         if (t.hint && !/Waves tab/.test(t.hint)) h += `<div class="hint">${inline(t.hint)}</div>`;
         h += `<details class="detail"><summary>Full error</summary><pre>${esc(t.detail)}</pre></details></div>`;
+      } else if (t.status !== "pass") {
+        h += `<details class="body more"><summary>Fix the one above first</summary><div class="msg">${inline(t.message)}</div></details>`;
       }
       h += `</div>`;
     }
@@ -377,6 +454,15 @@ function renderResults() {
   h += `<details class="log"${r.compiled ? "" : " open"}><summary>Terminal output</summary>
     <div class="cmd">Same as running <code>${esc(r.command)}</code></div><pre>${esc(r.log)}</pre></details>`;
   el.innerHTML = h;
+}
+
+function stuckMinutes(s, passing) {
+  if (!S.part || s.done_parts[S.part - 1]) return 0;
+  const key = `svpg:progress:${s.id}_${S.part}`, now = Date.now();
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem(key)); } catch { /* fresh start */ }
+  if (!m || passing > m.best) { m = { best: passing, since: now }; localStorage.setItem(key, JSON.stringify(m)); }
+  return Math.floor((now - m.since) / 60000);
 }
 
 function errItem(e) {
@@ -433,9 +519,9 @@ function renderAll() {
       $("#banner").hidden = false;
       $("#banner").textContent = S.st.toolchain.join(" · ");
     }
-    await openStep();
+    showHome(true);                               // your file opens (and its tests run) when you press Continue
   } catch (e) {
     $("#banner").hidden = false;
-    $("#banner").textContent = "Couldn't load the sandbox: " + e.message;
+    $("#banner").textContent = "Couldn't load the course: " + e.message;
   }
 })();

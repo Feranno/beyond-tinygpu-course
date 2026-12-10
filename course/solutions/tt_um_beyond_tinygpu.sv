@@ -1,5 +1,5 @@
 // Tiny Tapeout top level: your GPU behind 24 pins, with memory on the host's side.
-// Guide: sandbox/guide/tapeout-1.md to tapeout-3.md
+// Guide: course/guide/tapeout-1.md to tapeout-3.md
 //
 // Tiny Tapeout gives every design the same pins: 8 in (ui_in), 8 out (uo_out), 8 that can go
 // either way (uio_*), plus clk, rst_n (0 = reset) and ena. There is no room on the chip for the

@@ -2,7 +2,7 @@
 
 Runs the ball on a step's bench (the same one its last test measures: a one-core GPU built from the
 step before next to one built from this step), samples every clock, and merges the result into
-traces.json. Run it from sandbox/ for each step, then python3 guide/end/gen.py:
+traces.json. Run it from course/ for each step, then python3 guide/end/gen.py:
 
   for t in divergence cache pipeline warps; do
     PYTHONPATH=guide/end make sim SRC=solutions TASK=$t TESTS=trace_rtl
@@ -138,7 +138,7 @@ async def trace_rtl(dut):
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     data["src"] = TEXT
     side = {s: {"clocks": r[s]["cycles"], "busy": busy(traces[s], program)} for s in traces}
-    rtl = "RTL: sandbox/solutions on tests/bench, one core, the ball (255 threads), memory that answers in 10 clocks"
+    rtl = "RTL: course/solutions on tests/bench, one core, the ball (255 threads), memory that answers in 10 clocks"
 
     if step in ("cache", "pipeline"):
         # The same instruction in both: MUL R3, R2, R1 (pc 4) in the first block after clock 600,

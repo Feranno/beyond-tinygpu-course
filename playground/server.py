@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One step: a small local web app for building your GPU in sandbox/.
+"""One step: a small local web app for building your GPU in course/.
 
 Start it from the repo root with `make playground`. It serves one page on
 http://127.0.0.1:8765 and uses the real toolchain (Icarus Verilog + cocotb).
@@ -8,7 +8,7 @@ Standard library only, no installs.
 The page sends your code here. "Check" compiles it with iverilog (fast, no
 tests) so errors show while you type. "Run" saves the file, runs the same make
 command you'd type in a terminal, and reads back results.xml (which tests
-passed) and the make output (compiler errors). sandbox.py knows the course.
+passed) and the make output (compiler errors). course.py knows the course.
 """
 
 import json
@@ -25,7 +25,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import explain
-import sandbox
+import course
 
 HERE = Path(__file__).resolve().parent
 RUN_TIMEOUT = 90  # seconds; a test that never finishes is usually a missing clock
@@ -71,12 +71,15 @@ def parse_results(path):
         t = {"name": tc.get("name"), "module": tc.get("classname"),
              "status": "skip" if tc.find("skipped") is not None else ("fail" if fail is not None else "pass")}
         if fail is not None:
-            t.update(explain.test_failure(fail.get("message") or "", fail.text or "", fail.get("type") or ""))
+            # cocotb 1.x writes message/type; cocotb 2.x writes error_msg/error_type
+            msg = fail.get("message") or fail.get("error_msg") or ""
+            typ = fail.get("type") or fail.get("error_type") or ""
+            t.update(explain.test_failure(msg, fail.text or "", typ))
         tests.append(t)
     return tests
 
 
-sandbox.setup(parse_results=parse_results, clean_log=clean_log, tool_env=tool_env,
+course.setup(parse_results=parse_results, clean_log=clean_log, tool_env=tool_env,
               lock=RUN_LOCK, explain=explain, timeout=RUN_TIMEOUT)
 
 
@@ -101,12 +104,12 @@ class Handler(BaseHTTPRequestHandler):
                 name, ctype = STATIC[path]
                 return self.send((HERE / name).read_bytes(), ctype=ctype + "; charset=utf-8")
             if path.startswith("/end/") and path.endswith((".svg", ".html")):
-                f = (HERE.parent / "sandbox/guide" / path.lstrip("/")).resolve()
-                if f.is_file() and (HERE.parent / "sandbox/guide/end") in f.parents:
+                f = (HERE.parent / "course/guide" / path.lstrip("/")).resolve()
+                if f.is_file() and (HERE.parent / "course/guide/end") in f.parents:
                     return self.send(f.read_bytes(), ctype="image/svg+xml" if f.suffix == ".svg" else "text/html; charset=utf-8")
-            if path == "/api/sandbox":
-                return self.send({**sandbox.state(), "toolchain": TOOLCHAIN})
-            out = sandbox.get(path, q)
+            if path == "/api/course":
+                return self.send({**course.state(), "toolchain": TOOLCHAIN})
+            out = course.get(path, q)
             if out is not None:
                 return self.send(out)
             self.send({"error": "not found"}, 404)
@@ -118,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "forbidden"}, 403)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            out = sandbox.post(self.path, data)
+            out = course.post(self.path, data)
             if out is not None:
                 return self.send(out)
             self.send({"error": "not found"}, 404)

@@ -1,4 +1,4 @@
-"""Python stand-ins for program and data memory, for the sandbox tests.
+"""Python stand-ins for program and data memory, for the course tests.
 
 Each channel answers a valid request after a random number of clocks with a
 one-clock ready, the same handshake every memory port in the GPU uses.

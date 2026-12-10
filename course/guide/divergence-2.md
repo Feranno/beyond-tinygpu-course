@@ -2,7 +2,7 @@
 
 ## Where this fits
 
-In `early_exit` (in `sandbox/tests/kernels/`), threads with a big number return straight away, and the rest go on:
+In `early_exit` (in `course/tests/kernels/`), threads with a big number return straight away, and the rest go on:
 
 ```
  5  BRn   keep            ; x < 50: go on at 7

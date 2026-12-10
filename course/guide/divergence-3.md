@@ -2,7 +2,7 @@
 
 ## Where this fits
 
-From here to step 16 every step is measured the same way, on the kernel the GPU card measures: the **ball**. 255 threads each work out one pixel of a 16 × 16 picture: how far the pixel is from the centre, then a brightness (`sandbox/tests/kernels/ball.asm`). Pixels near the ball's edge are where threads of one block disagree at `BRzp`.
+From here to step 16 every step is measured the same way, on the kernel the GPU card measures: the **ball**. 255 threads each work out one pixel of a 16 × 16 picture: how far the pixel is from the centre, then a brightness (`course/tests/kernels/ball.asm`). Pixels near the ball's edge are where threads of one block disagree at `BRzp`.
 
 The test bench builds two one-core GPUs (the chip has one core) from your parts:
 

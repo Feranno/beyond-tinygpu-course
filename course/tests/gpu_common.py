@@ -14,7 +14,7 @@ KERNELS = Path(__file__).resolve().parents[2] / "kernels"
 
 
 def kernel(name):
-    """A kernel from the repo's kernels/ folder, or the sandbox's own tests/kernels/."""
+    """A kernel from the repo's kernels/ folder, or the course's own tests/kernels/."""
     own = Path(__file__).resolve().parent / "kernels" / f"{name}.asm"
     return assemble((own if own.exists() else KERNELS / f"{name}.asm").read_text())
 

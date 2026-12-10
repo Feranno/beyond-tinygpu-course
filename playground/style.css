@@ -53,7 +53,33 @@ code, kbd, pre { font-family: var(--code); font-size: 13px; }
 
 /* header */
 header { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; white-space: nowrap; }
-.brand { font-weight: 600; }
+.brand { font-weight: 600; background: none; border: 0; padding: 0 4px; height: 32px; }
+.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
+.auto { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.home { flex: 1; overflow: auto; background: var(--bg); }
+.home-in { max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; }
+.home h1 { font-size: 26px; line-height: 1.25; margin: 0 0 12px; font-weight: 600; }
+.home .end { font-size: 16px; line-height: 1.6; margin: 0 0 24px; color: var(--muted); }
+.home .end b { color: var(--ink); }
+.home .go { display: flex; align-items: center; gap: 16px; margin: 0 0 32px; }
+.home .go button { height: 40px; padding: 0 16px; font-size: 15px; }
+.home .go span { color: var(--muted); font-size: 13px; }
+.home h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 28px 0 8px; }
+.home h2 span { font-weight: 400; }
+.home ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-soft); }
+.home li button { display: grid; grid-template-columns: 32px 1fr auto; align-items: baseline; gap: 12px; width: 100%; padding: 10px 4px; background: none; border: 0; border-bottom: 1px solid var(--line-soft); text-align: left; }
+.home li button:not(:disabled):hover { background: var(--raised); }
+.home li button:disabled { cursor: default; }
+.home .num { font-family: var(--code); color: var(--faint); font-size: 13px; }
+.home .t b { display: block; font-weight: 600; font-size: 15px; }
+.home .t span { display: block; color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 2px; }
+.home .pips { font-family: var(--code); font-size: 13px; color: var(--faint); letter-spacing: 2px; white-space: nowrap; }
+.home li.done .pips, .home li.done .num { color: var(--pass); }
+.home li.now .num, .home li.now .t b { color: var(--warn); }
+.home li.locked .t b { color: var(--muted); }
+.home .after { color: var(--muted); font-size: 14px; margin-top: 20px; }
+.stuck { margin: 0 0 16px; padding: 10px 12px; background: var(--warn-bg); color: var(--warn); font-size: 15px; line-height: 1.5; }
+.more { color: var(--muted); }
 .filepath { font-family: var(--code); color: var(--muted); margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--line); }
 .spacer { flex: 1; }
 header button { height: 32px; padding: 0 12px; }

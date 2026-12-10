@@ -13,6 +13,7 @@
    "title": "ALU",
    "short": "alu",
    "why": "The calculator. Every thread gets its own one.",
+   "objective": "Build each thread's calculator: add, subtract, multiply, divide and compare.",
    "parts": [
     {
      "n": 1,
@@ -37,6 +38,7 @@
    "title": "Registers",
    "short": "registers",
    "why": "Each thread's 16 small memory boxes, including three that tell it who it is.",
+   "objective": "Give each thread 16 registers, three of which tell it which thread it is.",
    "parts": [
     {
      "n": 1,
@@ -61,6 +63,7 @@
    "title": "Decoder",
    "short": "decoder",
    "why": "Reads a 16-bit instruction and says what to do.",
+   "objective": "Cut a 16-bit instruction into fields and turn on the wires it needs.",
    "parts": [
     {
      "n": 1,
@@ -85,6 +88,7 @@
    "title": "PC and NZP",
    "short": "pc",
    "why": "Which instruction is next, and whether to jump.",
+   "objective": "Choose the next instruction: the one after, or a jump when the compare says so.",
    "parts": [
     {
      "n": 1,
@@ -109,6 +113,7 @@
    "title": "LSU",
    "short": "lsu",
    "why": "Loads and stores: asks memory, then waits.",
+   "objective": "Load and store: send a request to data memory, then wait for the answer.",
    "parts": [
     {
      "n": 1,
@@ -133,6 +138,7 @@
    "title": "Fetcher",
    "short": "fetcher",
    "why": "Gets the next instruction from program memory.",
+   "objective": "Get each instruction from program memory.",
    "parts": [
     {
      "n": 1,
@@ -152,6 +158,7 @@
    "title": "Memory controller",
    "short": "mem ctl",
    "why": "Many threads, few memory ports: takes turns.",
+   "objective": "Share a few memory ports among many requests, taking turns.",
    "parts": [
     {
      "n": 1,
@@ -176,6 +183,7 @@
    "title": "Device control register",
    "short": "dcr",
    "why": "How many threads to launch.",
+   "objective": "Hold how many threads to launch.",
    "parts": [
     {
      "n": 1,
@@ -190,6 +198,7 @@
    "title": "Scheduler",
    "short": "scheduler",
    "why": "Steps a core through fetch, decode, request, wait, execute, update.",
+   "objective": "Step a core through fetch, decode, request, wait, execute, update.",
    "parts": [
     {
      "n": 1,
@@ -214,6 +223,7 @@
    "title": "Dispatcher",
    "short": "dispatcher",
    "why": "Hands out blocks of threads to cores.",
+   "objective": "Hand out blocks of threads to cores until every block is done.",
    "parts": [
     {
      "n": 1,
@@ -239,6 +249,7 @@
    "title": "Core",
    "short": "core",
    "why": "Wires one scheduler to 4 threads' worth of parts.",
+   "objective": "Wire one scheduler to four threads' worth of parts.",
    "parts": [
     {
      "n": 1,
@@ -264,6 +275,7 @@
    "title": "GPU",
    "short": "gpu",
    "why": "Two cores and memory: runs matadd. This is the tiny-gpu baseline; write down its cycle count.",
+   "objective": "Run matadd on two cores and count its cycles: the tiny-gpu baseline.",
    "parts": [
     {
      "n": 1,
@@ -291,6 +303,7 @@
    "title": "Branch divergence",
    "short": "diverge",
    "why": "Beyond tiny-gpu. Each thread keeps its own program counter, so threads in one block can take different sides of a branch. Measured on the ball (255 threads, one core, memory that answers in 10 clocks): 46 wrong pixels become 0, for 3% more clock cycles (30,849 to 31,809).",
+   "objective": "Give each thread its own program counter, so every pixel of the ball comes out right.",
    "parts": [
     {
      "n": 1,
@@ -318,6 +331,7 @@
    "title": "Instruction cache",
    "short": "cache",
    "why": "Beyond tiny-gpu. A 32-line cache in front of the core's instruction port, so a loop's instructions come from the cache after the first pass. On the ball: 31,809 to 15,238 clock cycles (52% fewer).",
+   "objective": "Keep the program on the chip, then measure the speed-up on the ball.",
    "parts": [
     {
      "n": 1,
@@ -346,6 +360,7 @@
    "title": "Pipelining",
    "short": "pipeline",
    "why": "Beyond tiny-gpu. While an instruction waits and executes, fetch the next one (pc + 1); if that's where the core goes, skip FETCH. On the ball: 15,238 to 9,416 clock cycles (38% fewer).",
+   "objective": "Fetch the next instruction while this one runs, then measure it.",
    "parts": [
     {
      "n": 1,
@@ -374,6 +389,7 @@
    "title": "Warp scheduling",
    "short": "warps",
    "why": "Beyond tiny-gpu. Two blocks (warps) live in one core and share its four ALUs and its cache, so one runs while the other waits. On the ball: 9,416 to 4,907 clock cycles (48% fewer). This core is the one on the chip.",
+   "objective": "Run two warps on one core's ALUs, then measure it.",
    "parts": [
     {
      "n": 1,
@@ -400,6 +416,7 @@
    "uses": ["alu", "registers", "decoder", "pc", "lsu", "fetcher", "dcr", "dispatcher", "mem_controller", "warps"],
    "bench": ["tests/bench/gpu_chip.sv"],
    "why": "Turn your warp core into a chip you can order. Tiny Tapeout gives every design 24 pins and a small piece of silicon, so you write the wrapper that fits it: the host keeps the memory and answers the GPU one byte at a time. The GPU inside is the one you built in steps 1 to 16.",
+   "objective": "Fit your warp core to Tiny Tapeout's 24 pins and lay it out as a chip.",
    "parts": [
     {
      "n": 1,

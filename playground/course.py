@@ -1,12 +1,12 @@
-"""One step: the sandbox where you build your own GPU, one module at a time.
+"""One step: the course where you build your own GPU, one module at a time.
 
-Your files live in sandbox/ at the repo root. sandbox/course.json lists the
+Your files live in course/ at the repo root. course/course.json lists the
 modules in build order. Each module is split into parts; each part has a guide
-(sandbox/guide/<module>-<n>.md) and a test file (sandbox/tests/<module>_<n>.py).
+(course/guide/<module>-<n>.md) and a test file (course/tests/<module>_<n>.py).
 A run tests every part up to the one you're on, so a later part can't quietly
-break an earlier one. Progress is saved in sandbox/progress.json.
+break an earlier one. Progress is saved in course/progress.json.
 
-server.py calls setup() once with its helpers, then hands /api/sandbox/* here.
+server.py calls setup() once with its helpers, then hands /api/course/* here.
 """
 
 import json
@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOX = ROOT / "sandbox"
+BOX = ROOT / "course"
 H = {}  # helpers from server.py: parse_results, clean_log, tool_env, lock, explain, timeout
 
 
@@ -76,9 +76,9 @@ def uses(s):
     """Modules a step's file needs to compile, as paths from the repo root: your own earlier files,
     plus, at the tapeout step, the bench module your wrapper instantiates (gpu_chip). Steps 13-16 have
     a bench too, but it wraps your file rather than the other way round, so it isn't needed here."""
-    deps = [f"sandbox/{d}.sv" for d in s.get("uses", [])]
+    deps = [f"course/{d}.sv" for d in s.get("uses", [])]
     if not s.get("top"):
-        deps += [f"sandbox/{b}" for b in s.get("bench", [])]
+        deps += [f"course/{b}" for b in s.get("bench", [])]
     return deps
 
 
@@ -119,12 +119,12 @@ def create(sid):
 def solution(sid):
     """The worked solution for a step, or None if there isn't one.
 
-    First the per-part answer in sandbox/solutions (written to match the lessons),
+    First the per-part answer in course/solutions (written to match the lessons),
     else the complete module from solutions/rtl, which passes the repo's unit tests."""
     name = file_path(sid).name
     part = BOX / "solutions" / name
     if part.exists():
-        return {"content": part.read_text(), "source": f"sandbox/solutions/{name}", "whole": False, "note": None}
+        return {"content": part.read_text(), "source": f"course/solutions/{name}", "whole": False, "note": None}
     note = None
     full = ROOT / "solutions" / "rtl" / name
     if full.exists():
@@ -154,9 +154,9 @@ def check(sid, content):
                                text=True, timeout=20, env=H["tool_env"](), cwd=td)
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return {"errors": []}
-        out = (r.stdout + r.stderr).replace(str(tmp), f"sandbox/{p.name}")
+        out = (r.stdout + r.stderr).replace(str(tmp), f"course/{p.name}")
     ex = H["explain"]
-    return {"errors": ex.refine(ex.compiler_messages(out, ROOT), f"sandbox/{p.name}", content)}
+    return {"errors": ex.refine(ex.compiler_messages(out, ROOT), f"course/{p.name}", content)}
 
 
 def run(sid, content):
@@ -187,7 +187,7 @@ def run(sid, content):
     log = H["clean_log"](log)
     tests = H["parse_results"](results) if results.exists() else []
     ex = H["explain"]
-    errors = ex.refine(ex.compiler_messages(log, ROOT), f"sandbox/{p.name}", p.read_text())
+    errors = ex.refine(ex.compiler_messages(log, ROOT), f"course/{p.name}", p.read_text())
     compiled = not any(e["severity"] == "error" for e in errors)
 
     # Which parts pass: every test in that part's file passed.
@@ -198,7 +198,7 @@ def run(sid, content):
     prog = {k: v for k, v in prog.items() if v}
     save_progress(prog)
     resp = {
-        "command": f"make -C sandbox sim TASK={p.stem} TESTS={mods}",
+        "command": f"make -C course sim TASK={p.stem} TESTS={mods}",
         "tests": tests, "errors": errors, "compiled": compiled,
         "timed_out": timed_out, "log": log,
     }
@@ -211,24 +211,24 @@ def run(sid, content):
 
 
 def get(path, q):
-    if path == "/api/sandbox":
+    if path == "/api/course":
         return state()
-    if path == "/api/sandbox/guide":
+    if path == "/api/course/guide":
         return guide(q["step"], q["part"])
-    if path == "/api/sandbox/file":
+    if path == "/api/course/file":
         return read(q["step"])
-    if path == "/api/sandbox/solution":
+    if path == "/api/course/solution":
         return solution(q["step"])
     return None
 
 
 def post(path, data):
-    if path == "/api/sandbox/create":
+    if path == "/api/course/create":
         return create(data["step"])
-    if path == "/api/sandbox/save":
+    if path == "/api/course/save":
         return write(data["step"], data["content"])
-    if path == "/api/sandbox/check":
+    if path == "/api/course/check":
         return check(data["step"], data["content"])
-    if path == "/api/sandbox/run":
+    if path == "/api/course/run":
         return run(data["step"], data.get("content"))
     return None

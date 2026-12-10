@@ -1,4 +1,4 @@
-# Sandbox: build a GPU yourself, one tested step at a time
+# Build a GPU yourself, one tested step at a time
 
 You write a small GPU in SystemVerilog, one module at a time. A page in your browser
 runs real tests on your code and says what's wrong. You don't need hardware experience.
@@ -25,11 +25,11 @@ If something is missing, the page says what and how to install it.
 
 ```sh
 cd beyond-tinygpu
-make playground        # opens on the first step you haven't finished
+make playground        # opens the course page; Continue goes to the first part you haven't finished
 ```
 
-Your work is already saved. Each step's code is a file in `sandbox/` (`alu.sv`,
-`registers.sv`, …), and `sandbox/progress.json` records which parts pass. The page
+Your work is already saved. Each step's code is a file in `course/` (`alu.sv`,
+`registers.sv`, …), and `course/progress.json` records which parts pass. The page
 writes both when you press **Save** (⌘S) or **Run tests**, and when you close the tab.
 
 **Get the latest lessons without losing your work.** The first time only, put your
@@ -42,7 +42,7 @@ git switch -c my-gpu
 After that, whenever you want to update:
 
 ```sh
-git add sandbox && git commit -m "my progress"
+git add course && git commit -m "my progress"
 git pull origin main
 ```
 
@@ -51,7 +51,7 @@ another computer, push `my-gpu` to your own fork of the repo.
 
 ## Your first 60 seconds
 
-1. The page opens on step 1, the ALU. Your code is `sandbox/alu.sv`; the page saves it there.
+1. The page opens on the course: all 17 steps and what each one teaches. Continue opens step 1, the ALU. Your code is `course/alu.sv`; the page saves it there.
 2. Press **Run tests** (⌘↵). The first run fails on purpose: "2 + 3 should be 5, but result is 1."
 3. Widen `result` to 8 bits and run again. Both tests pass, and the next part unlocks.
 
@@ -99,11 +99,11 @@ the tests count clock cycles on a 255-thread kernel: 30,849 for tiny-gpu's desig
 Run the same tests from a terminal:
 
 ```sh
-PATH=$PWD/.venv/bin:$PATH make -C sandbox sim TASK=alu TESTS=alu_1,alu_2
+PATH=$PWD/.venv/bin:$PATH make -C course sim TASK=alu TESTS=alu_1,alu_2
 ```
 
 Add `SRC=solutions` to test the worked answer instead of your file, or run
-`make -C sandbox solutions` to test every worked answer.
+`make -C course solutions` to test every worked answer.
 
 ## What's in this folder
 

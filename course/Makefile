@@ -1,5 +1,5 @@
-# One step sandbox. The playground runs this for you; from a terminal:
-#   make -C sandbox sim TASK=alu TESTS=alu_1,alu_2
+# One step course. The playground runs this for you; from a terminal:
+#   make -C course sim TASK=alu TESTS=alu_1,alu_2
 # TASK is your file (alu.sv), TESTS the parts to check.
 # SRC=solutions checks the worked solution instead of your file.
 SIM ?= icarus

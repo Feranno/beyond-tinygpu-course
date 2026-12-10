@@ -3,6 +3,6 @@ test/results.xml
 __pycache__/
 *.vcd
 *.fst
-sandbox/sim_build/
-sandbox/results.xml
+course/sim_build/
+course/results.xml
 programs/web/dist/

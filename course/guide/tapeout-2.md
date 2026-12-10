@@ -4,7 +4,7 @@
 
 In part 1 the GPU sat inside the wrapper with nothing to read. Now it gets its instructions and its loads from the host, through 8 output pins and 8 input pins.
 
-On a board, the host is the demo board's microcontroller, running a small program. In the tests, it's Python (`sandbox/tests/tt_host.py`). It keeps a 256 × 16-bit program memory and a 256 × 8-bit data memory, just like the memory model your GPU used in step 12.
+On a board, the host is the demo board's microcontroller, running a small program. In the tests, it's Python (`course/tests/tt_host.py`). It keeps a 256 × 16-bit program memory and a 256 × 8-bit data memory, just like the memory model your GPU used in step 12.
 
 ## How a request works
 

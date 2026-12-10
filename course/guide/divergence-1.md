@@ -2,7 +2,7 @@
 
 ## Where this fits
 
-Here's a kernel that clamps each number to at most 50 (it's in `sandbox/tests/kernels/clamp.asm`):
+Here's a kernel that clamps each number to at most 50 (it's in `course/tests/kernels/clamp.asm`):
 
 ```
  2  LDR   R1, R0          ; x = A[i]

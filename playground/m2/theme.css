@@ -1,0 +1,227 @@
+/* Walkthrough theme: CH1 yellow, picked Dec 9 from preview2 (after studying cartesia.ai).
+   Built from preview.css + preview2.css; those stay as drafts. */
+/* Unslop preview: one palette, one accent, five type sizes, 4px spacing.
+   Replaces style.css + walk.css for preview.html only. */
+:root {
+  /* warm paper ramp */
+  --page: #f7f4ee;  --card: #fdfbf7;  --raised: #efe9df;
+  --ink: #1f1b16;   --ink-2: #5e554a;  --ink-3: #7b7266;
+  --rule: rgba(31, 27, 22, .10);  --rule-2: rgba(31, 27, 22, .18);
+  /* one accent: ink blue. right and wrong only where an answer is marked */
+  --accent: #2c4a86; --accent-hover: #233c6e; --on-accent: #fff;
+  --right: #3d6b2c;  --wrong: #a5423b;
+  --serif: "Spectral", Georgia, serif;  --mono: "IBM Plex Mono", Menlo, monospace;
+  /* sizes: 12 meta, 13 code, 15 small, 17 body, 22 heading, 28 title */
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 17px/1.6 var(--serif); }
+code { font: 13px var(--mono); background: var(--raised); padding: 0 4px; border-radius: 4px; }
+abbr { text-decoration: underline dotted var(--ink-3); cursor: help; }
+.cm { color: var(--ink-3); }
+button { font: inherit; color: inherit; }
+
+/* header */
+.top { max-width: 1160px; margin: 0 auto; padding: 32px 32px 0; display: flex; align-items: baseline; gap: 32px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.lessons { display: flex; gap: 20px; font: 12px var(--mono); flex: 1; }
+.lessons a { color: var(--ink-3); text-decoration: none; }
+.lessons a:hover { color: var(--ink); }
+.lessons a.on { color: var(--ink); }
+.lessons a.all { margin-left: auto; color: var(--accent); }
+#head { max-width: 1160px; margin: 0 auto; padding: 16px 32px 0; }
+#head .end { margin: 0; max-width: 720px; }
+#head .end b { font-weight: 500; }
+#head .anchor { margin: 4px 0 0; max-width: 720px; color: var(--ink-2); font-size: 15px; }
+
+/* recall: one folded row above the file */
+.recall0 { margin: 16px 0 0; max-width: 720px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 8px 0; }
+.recall0 summary { cursor: pointer; font: 12px var(--mono); color: var(--ink-2); list-style: none; }
+.recall0 summary::before { content: "+ "; color: var(--accent); }
+.recall0[open] summary::before { content: "− "; }
+.recall0 .guess { margin: 12px 0 4px; }
+.from { font: 12px var(--mono); color: var(--ink-3); margin-right: 4px; }
+
+/* the file and its note */
+.wrap { max-width: 1160px; margin: 24px auto 40px; padding: 0 32px; display: grid; grid-template-columns: 1fr 400px; gap: 24px; align-items: start; }
+.file { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 12px; min-width: 0; overflow: hidden; }
+.ln { display: grid; grid-template-columns: 32px 1fr; white-space: pre; font: 13px/24px var(--mono); }
+.ln i { font-style: normal; color: var(--ink-3); text-align: right; padding-right: 12px; user-select: none; opacity: .7; }
+.ln span { overflow: hidden; text-overflow: clip; }
+/* signature: each strip is a bracket in the gutter */
+.strip { border-left: 2px solid transparent; padding: 4px 8px 4px 4px; margin: 0 0 4px; }
+.strip.done { border-left-color: var(--rule-2); cursor: pointer; }
+.strip.done .ln span { color: var(--ink-2); }
+.strip.done:hover .ln span { color: var(--ink); }
+.strip.cur { border-left-color: var(--accent); }
+.strip.ahead { border-left: 2px dotted var(--rule-2); }
+/* unopened lines: a faint rule the length of the line, like a blank notebook line */
+.strip .ln span.hid { display: inline-block; height: 1px; vertical-align: middle; background: var(--rule-2); width: var(--w); max-width: 100%; }
+
+.note { position: sticky; top: 16px; background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 20px 24px; }
+.note[hidden], .after[hidden], #ending[hidden] { display: none; }
+.n { font: 12px var(--mono); color: var(--ink-3); }
+.note h2 { margin: 4px 0 8px; font-size: 22px; font-weight: 500; line-height: 1.3; }
+.note p { margin: 0 0 12px; font-size: 15px; }
+h3.k { margin: 20px 0 4px; font: 500 12px var(--mono); color: var(--ink-3); }
+@media (max-width: 1000px) { .wrap { grid-template-columns: 1fr; } .note { position: static; margin: 8px 0 16px; } }
+
+/* answer by: a small segmented switch */
+.mode { display: inline-flex; margin: 0 0 16px; border: 1px solid var(--rule-2); border-radius: 8px; padding: 2px; font: 12px var(--mono); }
+.mode button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-3); }
+.mode button.on { background: var(--raised); color: var(--ink); }
+.mode .lbl { display: none; }
+
+/* guesses */
+.guess .q { margin: 0 0 8px; font-size: 17px; font-weight: 500; }
+.guess textarea { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--page); font: 13px/1.6 var(--mono); color: var(--ink); resize: vertical; }
+.guess textarea:focus, .endcard textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.guess .a { margin: 12px 0 0; padding: 4px 0 4px 12px; border-left: 2px solid var(--accent); font-size: 15px; color: var(--ink); }
+.guess .a::before { content: "answer"; display: block; font: 12px var(--mono); color: var(--ink-3); }
+
+/* buttons: one primary at a time, 8px corners */
+.guess button, .btn { margin-top: 8px; height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--card); font: 12px var(--mono); cursor: pointer; transition: background-color .15s ease-out, color .15s ease-out; }
+.guess button, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.guess button:disabled { background: var(--card); border-color: var(--rule-2); color: var(--ink-3); cursor: default; }
+.guess button:not(:disabled):hover, .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* terms: plain text, no pills */
+.terms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.terms b, .terms abbr { font: 500 13px var(--mono); }
+.terms .new, .terms .own { font: 12px var(--mono); margin: 0 4px; }
+.terms .new { color: var(--accent); }
+.terms .own { color: var(--ink-3); }
+.terms .t1 { color: var(--ink-2); }
+
+/* choosing */
+.opts { display: grid; gap: 8px; } .opts .q { margin: 0; font-weight: 500; }
+.opts button { text-align: left; padding: 8px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); font: 15px/1.5 var(--serif); cursor: pointer; transition: border-color .15s ease-out; }
+.opts button:hover:not(:disabled) { border-color: var(--ink-2); }
+.opts button:disabled { cursor: default; }
+.opts button:disabled:not(.ok):not(.no) { color: var(--ink-3); }
+.opts button .why { display: block; margin-top: 4px; font-size: 15px; color: var(--ink-2); }
+.opts button.ok { border-color: var(--right); } .opts button.no { border-color: var(--wrong); }
+
+/* ending */
+#ending { max-width: 1160px; margin: 0 auto 64px; padding: 0 32px; }
+.endcard { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 24px 32px; max-width: 840px; }
+.endcard h2 { margin: 4px 0 8px; font-size: 22px; font-weight: 500; }
+.endcard p { max-width: 680px; }
+.endcard pre { background: var(--page); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; font: 13px/1.7 var(--mono); overflow-x: auto; margin: 12px 0; }
+.nextl { font: 12px var(--mono); color: var(--ink-3); margin-top: 16px; } .nextl a { color: var(--accent); }
+
+/* drafts: out of the learner's way */
+.foot { max-width: 1160px; margin: 0 auto; padding: 24px 32px 40px; border-top: 1px solid var(--rule); font: 12px var(--mono); color: var(--ink-3); }
+.foot a { color: var(--ink-3); margin-left: 12px; } .foot a.on { color: var(--ink); text-decoration: none; }
+.ln { overflow: hidden; }
+.strip .ln span.hid { align-self: center; }
+
+/* Preview 2, after studying cartesia.ai: near-white page, warm hairlines doing the structure,
+   a display serif for headings and a plain sans for reading, two-tone headings, one saturated accent.
+   Four accents from the four channel colors of a bench oscilloscope. Loaded after preview.css. */
+:root {
+  --page: #fdfdfc; --card: #fdfdfc; --raised: #f3f2ef;
+  --ink: #1e1c1a; --ink-2: #525150; --ink-3: #6f6d69; --dim: #8a8883;
+  --rule: #e6e4dd; --rule-2: #d6d4cc;
+  --sans: "Inter", system-ui, sans-serif; --display: "Instrument Serif", Georgia, serif;
+  --right: #277742; --wrong: #b3362f;
+}
+
+body { font: 400 16px/1.6 var(--sans); }
+/* rails: two hairlines frame the reading column, as on cartesia.ai */
+.page { max-width: 1224px; margin: 0 auto; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); min-height: 100vh; }
+.top { padding-top: 32px; }
+.top h1 { font: 400 32px/1.1 var(--display); letter-spacing: 0; }
+.top h1 .dim { color: var(--dim); }
+.lessons { font: 500 13px var(--sans); }
+.lessons a.all, .nextl a { color: var(--accent-ink); }
+#head .end { font-size: 17px; }
+#head .end b { font-weight: 500; color: var(--dim); }
+#head .anchor { font-size: 15px; }
+.recall0 summary { font: 500 13px var(--sans); }
+.recall0 summary::before { color: var(--accent-ink); }
+
+.file, .note, .endcard { background: var(--card); border-color: var(--rule); border-radius: 8px; box-shadow: none; }
+.wrap { border-top: 1px solid var(--rule); padding-top: 24px; margin-top: 24px; }
+.strip.cur { border-left-color: var(--accent-line); background: var(--tint); }
+.note h2 { font: 400 26px/1.15 var(--display); }
+.note p, .terms { font-size: 15px; }
+.n, h3.k { font: 500 12px var(--sans); color: var(--ink-3); }
+.guess .q, .opts .q { font-size: 16px; font-weight: 500; }
+.guess textarea { background: var(--card); }
+.guess textarea:focus { outline-color: var(--accent-line); }
+.guess .a { border-left-color: var(--accent-line); }
+.guess .a::before { font: 500 12px var(--sans); }
+.guess button, .btn { font: 500 13px var(--sans); height: 36px; }
+.mode { font: 500 12px var(--sans); }
+.terms .new { color: var(--accent-ink); font-family: var(--sans); font-weight: 500; }
+.terms .own { font-family: var(--sans); }
+.opts button, .opts button .why { font-family: var(--sans); }
+.endcard h2 { font: 400 28px/1.15 var(--display); }
+.foot { font: 13px var(--sans); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline-color: var(--accent-line); }
+:root { --accent: #f2b705; --accent-line: #c99400; --accent-ink: #8a5d00; --accent-hover: #e0a800; --on-accent: #1e1c1a; --tint: #fdf6dc; }
+/* names the A1 and A2 endings still use */
+:root { --line: var(--rule); --muted: var(--ink-3); --text: var(--ink); --ok: var(--right); --no: var(--wrong); --code: var(--raised); }
+.endcard textarea.code { width: 100%; min-height: 200px; font: 13px/1.6 var(--mono); padding: 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); color: var(--ink); }
+.endcard textarea.code:focus { outline: 2px solid var(--accent-line); outline-offset: -1px; }
+.endcard details { margin: 8px 0; font-size: 15px; } .endcard summary { cursor: pointer; color: var(--ink-2); }
+.endcard ul.checks { padding-left: 20px; } .endcard ul.checks li { margin: 0 0 4px; }
+.ref[hidden] { display: none; }
+.cz input { font: 13px var(--mono); width: calc(var(--n) * 1ch + 16px); border: 0; border-bottom: 2px solid var(--accent-line); background: var(--tint); padding: 0 4px; color: var(--ink); }
+.cz input.ok { border-color: var(--right); background: #ecf6ef; } .cz input.no { border-color: var(--wrong); background: #fbeeed; }
+.score { margin-left: 8px; }
+
+/* whole-lesson view (Dec 9): every strip is clickable; the selected one is tinted */
+.strip { cursor: pointer; border-radius: 0 4px 4px 0; }
+.strip.done .ln span { color: var(--ink); }
+.strip.done:hover { background: var(--raised); }
+.strip:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+#head .how { font-size: 15px; color: var(--ink-2); margin-top: 8px; }
+.step { display: flex; gap: 8px; margin-top: 8px; }
+.step .btn:disabled { opacity: .4; cursor: default; }
+#exercises { max-width: 1160px; margin: 48px auto 40px; padding: 24px 32px 0; border-top: 1px solid var(--rule); }
+#exercises .xhead { display: flex; align-items: center; gap: 16px; margin: 0 0 8px; }
+#exercises .xhead .mode { margin: 0 0 0 auto; }
+#exercises h2 { font: 400 28px/1.15 var(--display); margin: 0; }
+#exercises h2 .opt { font: 500 13px var(--sans); color: var(--ink-3); margin-left: 8px; vertical-align: middle; }
+#exercises .ex { list-style: none; padding: 0; margin: 0; }
+#exercises .ex > li { display: grid; grid-template-columns: 56px 1fr; gap: 0 8px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--rule); }
+#exercises .see { all: unset; cursor: pointer; font: 500 13px var(--mono); color: var(--ink-3); }
+#exercises button.see:hover { color: var(--accent-ink); }
+#exercises .see:focus-visible { outline: 2px solid var(--accent-line); }
+#exercises .see.from { cursor: default; font: 500 12px var(--sans); }
+#exercises .src { font: 500 12px var(--sans); color: var(--ink-3); margin-right: 4px; }
+#exercises .guess { display: grid; grid-template-columns: minmax(0, 1fr) 320px 80px; gap: 4px 12px; align-items: center; margin: 0; }
+#exercises .guess .q { margin: 0; font-size: 15px; font-weight: 400; }
+#exercises .guess textarea { min-height: 0; height: 36px; padding: 7px 10px; resize: none; overflow: hidden; white-space: nowrap; }
+#exercises .guess button { margin: 0; }
+#exercises .guess button[hidden] { display: none; }
+#exercises .guess .a { grid-column: 2 / 3; margin: 4px 0 0; font-size: 14px; }
+#exercises .opts { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; }
+#exercises .opts .q { grid-column: 1 / -1; font-size: 15px; font-weight: 400; }
+#exercises .opts button { padding: 6px 10px; font-size: 14px; }
+@media (max-width: 800px) { #exercises .guess { grid-template-columns: 1fr auto; } #exercises .guess .q { grid-column: 1 / -1; } #exercises .guess .a { grid-column: 1 / -1; } #exercises .ex > li { grid-template-columns: 40px 1fr; } }
+#ending { margin-top: 40px; }
+#head:empty { display: none; }
+
+/* D1 explainer (Dec 9): three fixed slots, terms folded */
+.note dl.slots { display: grid; grid-template-columns: 48px 1fr; gap: 10px 12px; margin: 12px 0 16px; }
+.note dl.slots dt { font: 500 12px/1.9 var(--sans); color: var(--ink-3); }
+.note dl.slots dd { margin: 0; font-size: 15px; line-height: 1.55; }
+.note dl.slots b { font-weight: 500; background: var(--tint); box-shadow: 0 0 0 2px var(--tint); border-radius: 2px; }
+.note details.tf { border-top: 1px solid var(--rule); padding-top: 8px; margin-bottom: 8px; }
+.note details.tf summary { cursor: pointer; font: 500 13px var(--sans); color: var(--ink-2); }
+.note details.tf summary:hover { color: var(--accent-ink); }
+.note details.tf .terms { margin-top: 8px; }
+
+/* 17 lessons: wrap the nav into rows, never inside a name */
+.lessons { flex-wrap: wrap; gap: 6px 18px; }
+.lessons a { white-space: nowrap; }
+
+/* S1 strips: the file is shown once; the selected strip's lines are lit (several ranges possible) */
+.file .ln { cursor: pointer; }
+.file .ln.free { cursor: default; }
+.file .strip.done:hover { background: none; }
+.file .strip.done .ln:not(.free):hover { background: var(--raised); }
+.note dl.slots { grid-template-columns: 64px 1fr; }

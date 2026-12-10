@@ -83,6 +83,27 @@ course.setup(parse_results=parse_results, clean_log=clean_log, tool_env=tool_env
               lock=RUN_LOCK, explain=explain, timeout=RUN_TIMEOUT)
 
 
+TRACES = HERE.parent / "course" / "sim_build" / "traces"
+
+
+def m3_cells(step):
+    """m3, fix 4: what the learner's module costs in gates. Yosys, generic cells, as the GPU card counts them."""
+    import subprocess, shutil as sh
+    f = HERE.parent / "course" / f"{step}.sv"
+    if not f.exists() or not sh.which("yosys"):
+        return {"cells": None}
+    r = subprocess.run(["yosys", "-p", f"read_verilog -sv {f}; synth -flatten -top {step}; stat"],
+                       capture_output=True, text=True, timeout=60)
+    stat = r.stdout[r.stdout.rfind("Printing statistics"):]
+    m = re.findall(r"^ +(\d+) +cells$", stat, re.M)
+    if r.returncode or "=== " not in stat:
+        return {"cells": None}
+    m = m or ["0"]
+    kinds = {k: int(n) for n, k in re.findall(r"^ +(\d+) +\$_(\w+)_$", stat, re.M)}
+    ff = sum(n for k, n in kinds.items() if "DFF" in k)
+    return {"cells": int(m[-1]), "flipflops": ff}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -103,12 +124,20 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 name, ctype = STATIC[path]
                 return self.send((HERE / name).read_bytes(), ctype=ctype + "; charset=utf-8")
+            if path in ("/m2", "/m3") or path.startswith(("/m2/", "/m3/")):   # the part-by-part pages (m3: the pedagogy fixes)
+                page = path[1:3]
+                f = (HERE / page / (path[4:] or "index.html")).resolve()
+                types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png"}
+                if f.is_file() and (HERE / page) in f.parents and f.suffix in types:
+                    return self.send(f.read_bytes(), ctype=types[f.suffix] + ("; charset=utf-8" if f.suffix in (".html", ".js", ".css", ".json") else ""))
             if path.startswith("/end/") and path.endswith((".svg", ".html")):
                 f = (HERE.parent / "course/guide" / path.lstrip("/")).resolve()
                 if f.is_file() and (HERE.parent / "course/guide/end") in f.parents:
                     return self.send(f.read_bytes(), ctype="image/svg+xml" if f.suffix == ".svg" else "text/html; charset=utf-8")
             if path == "/api/course":
                 return self.send({**course.state(), "toolchain": TOOLCHAIN})
+            if path == "/api/m3/cells":
+                return self.send(m3_cells(q["step"]))
             out = course.get(path, q)
             if out is not None:
                 return self.send(out)
@@ -121,6 +150,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "forbidden"}, 403)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            if self.path == "/api/course/run":           # m3: clear old traces, then attach each failed test's
+                shutil.rmtree(TRACES, ignore_errors=True)
+                out = course.post(self.path, data)
+                for t in out.get("tests", []):
+                    f = TRACES / f"{t['name']}.json"
+                    if t["status"] == "fail" and f.exists():
+                        t["trace"] = json.loads(f.read_text())
+                return self.send(out)
             out = course.post(self.path, data)
             if out is not None:
                 return self.send(out)

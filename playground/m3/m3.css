@@ -1,0 +1,211 @@
+/* M2: the part page. Spec on the left, your file and the tests on the right. Builds on theme.css. */
+.page.m2 { max-width: 1440px; }
+.top h1 a { color: inherit; text-decoration: none; }
+.lessons a.done::after { content: " ·"; color: var(--accent-line); }
+.lessons a.locked { opacity: .55; }
+
+.parts { display: flex; gap: 8px; padding: 16px 32px 0; flex-wrap: wrap; }
+.parts a { padding: 6px 12px; border: 1px solid var(--rule-2); border-radius: 8px; color: var(--ink-2); text-decoration: none; font: 13px var(--sans, Inter, sans-serif); }
+.parts a.on { border-color: var(--ink); color: var(--ink); }
+.parts .pn { font: 12px var(--mono); color: var(--ink-3); margin-right: 4px; }
+.parts .ok { font: 12px var(--mono); color: var(--accent-ink); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 560px); gap: 32px; padding: 24px 32px 64px; align-items: start; }
+@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+.left > section, .left > details { margin-bottom: 32px; }
+.n { font: 12px var(--mono); color: var(--ink-3); }
+.k { display: block; font: 12px var(--mono); color: var(--ink-3); margin-bottom: 4px; }
+.left h2 { font: 400 28px/1.15 var(--display, serif); margin: 4px 0 12px; }
+.left h2 .opt { font: 12px var(--mono); color: var(--ink-3); }
+
+.endstate .end { margin: 0 0 16px; padding: 12px 16px; background: var(--tint, #fdf6dc); border-radius: 8px; font-size: 16px; }
+.pic summary, .guide summary, .already summary, .tf summary { cursor: pointer; font: 13px var(--mono); color: var(--ink-2); }
+.pic img { display: block; width: 100%; max-width: 720px; margin-top: 12px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; }
+
+.recall .ex { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.recall .guess, .qs .guess { display: grid; grid-template-columns: minmax(0, 1fr) 80px; gap: 0 8px; align-items: start; }
+.recall .guess .q, .qs .guess .q { grid-column: 1 / -1; font-size: 15px; }
+.recall .guess textarea, .qs .guess textarea { min-height: 36px; }
+.recall .guess button, .qs .guess button { margin-top: 0; height: 36px; }
+.recall .guess .a, .qs .guess .a { grid-column: 1 / -1; }
+
+.spechead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.strips { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.card { padding: 16px 20px; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--card); }
+.card h3 { margin: 4px 0 12px; font: 500 19px/1.3 var(--sans, Inter, sans-serif); }
+.card dl.slots { display: grid; grid-template-columns: 64px 1fr; gap: 6px 12px; margin: 0 0 8px; font-size: 16px; }
+.card dl.slots dt { font: 12px/24px var(--mono); color: var(--ink-3); }
+.card dl.slots dd { margin: 0; }
+.card dl.slots b { background: var(--tint, #fdf6dc); font-weight: 500; padding: 0 2px; }
+.terms { margin: 8px 0 0; padding-left: 18px; font-size: 15px; }
+.terms .new { font: 12px var(--mono); color: var(--accent-ink); }
+.worked { margin-top: 16px; }
+.worked .code { padding: 8px 0; background: var(--tint, #fdf6dc); border-radius: 8px; overflow-x: auto; }
+.qs { display: grid; gap: 16px; margin-top: 16px; }
+.already ul { list-style: none; padding: 0; margin: 8px 0 0; font-size: 15px; color: var(--ink-2); }
+.already .n { display: inline-block; width: 24px; }
+.guide .md { font-size: 16px; max-width: 72ch; }
+.guide .md pre { background: var(--raised); padding: 12px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); }
+.guide .md table { border-collapse: collapse; font-size: 14px; }
+.guide .md td, .guide .md th { border: 1px solid var(--rule); padding: 4px 8px; text-align: left; }
+.next .btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.right { position: sticky; top: 16px; display: grid; gap: 16px; }
+.ed { border: 1px solid var(--rule-2); border-radius: 12px; background: var(--card); overflow: hidden; }
+.edhead, .edfoot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.edhead { border-bottom: 1px solid var(--rule); justify-content: space-between; }
+.edfoot { border-top: 1px solid var(--rule); flex-wrap: wrap; }
+.edfoot .btn { margin-top: 0; }
+.saved { font: 12px var(--mono); color: var(--ink-3); }
+.edbody { display: grid; grid-template-columns: 40px 1fr; height: 56vh; }
+.gut { margin: 0; padding: 12px 8px 12px 0; overflow: hidden; text-align: right; color: var(--ink-3); font: 13px/20px var(--mono); background: var(--page); user-select: none; }
+#src { border: 0; padding: 12px; resize: none; font: 13px/20px var(--mono); color: var(--ink); background: var(--card); white-space: pre; overflow: auto; tab-size: 2; }
+#src:focus { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.results h3 { margin: 0 0 8px; font: 500 15px var(--sans, Inter, sans-serif); }
+.results ul { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; font-size: 15px; }
+.results .st { font: 12px var(--mono); padding: 0 6px; border-radius: 4px; background: var(--raised); }
+.results .pass .st { color: var(--right); } .results .fail .st { color: var(--wrong); }
+.results .tn { font: 13px var(--mono); }
+.results .msg, .results .hint { margin-top: 4px; }
+.results .hint { color: var(--ink-2); }
+.results .note { font-size: 15px; color: var(--ink-2); }
+.ln.gap i { color: var(--ink-3); }
+
+/* guide strips: the card is the guide part itself */
+.card .guidetext { font-size: 16px; line-height: 1.6; max-width: 76ch; }
+.card .guidetext h2 { font: 500 18px/1.3 var(--sans, Inter, sans-serif); margin: 24px 0 8px; }
+.card .guidetext h2:first-child { margin-top: 0; }
+.card .guidetext pre { background: var(--raised); padding: 12px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); }
+.card .guidetext table { border-collapse: collapse; font-size: 14px; margin: 8px 0; display: block; overflow-x: auto; }
+.card .guidetext td, .card .guidetext th { border: 1px solid var(--rule); padding: 4px 8px; text-align: left; vertical-align: top; }
+.already .n { width: 56px; }
+
+/* finish lines: chips and the ball */
+.milestone { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--rule-2); }
+.milestone h3 { font: 500 18px/1.3 var(--sans, Inter, sans-serif); margin: 32px 0 8px; }
+.milestone p { max-width: 72ch; }
+.chip { margin: 16px 0; }
+.chip img { display: block; border-radius: 4px; background: #121212; }
+.chip figcaption, .balls figcaption { display: grid; gap: 2px; margin-top: 8px; font-size: 15px; }
+.balls { display: flex; gap: 32px; flex-wrap: wrap; margin: 16px 0; }
+.balls figure { margin: 0; width: 256px; }
+.balls canvas { display: block; width: 256px; height: 256px; image-rendering: pixelated; }
+.steps { border-collapse: collapse; font: 13px var(--mono); margin: 16px 0; }
+.steps td, .steps th { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--rule); }
+.steps th { font-weight: 400; color: var(--ink-3); }
+.chip figcaption a { font: 13px var(--mono); color: var(--accent); }
+ul.cmp { padding-left: 20px; max-width: 72ch; }
+dl.cmp { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; max-width: 80ch; }
+dl.cmp dt { font-weight: 500; } dl.cmp dd { margin: 0; }
+
+/* the vertical strip: every step, like One step's ladder turned on its side, with Home on top */
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.rail { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 16px 12px 32px; border-right: 1px solid var(--rule); background: var(--card); font: 13px/1.35 var(--sans, Inter, sans-serif); }
+.rail a { color: var(--ink-2); text-decoration: none; }
+.rail .home { display: grid; gap: 2px; padding: 8px 8px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--rule); font: 400 22px/1.1 var(--display, serif); color: var(--ink); }
+.rail .home.on { background: var(--tint, #fdf6dc); border-radius: 8px; }
+.rail .home .n { font: 12px var(--mono); }
+.rail .grp { display: block; margin: 16px 8px 4px; font: 12px var(--mono); color: var(--ink-3); }
+.rail ol { list-style: none; margin: 0; padding: 0; }
+.rail > ol > li > a { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 6px; }
+.rail > ol > li > a:hover { background: var(--raised); }
+.rail li.on > a { background: var(--tint, #fdf6dc); color: var(--ink); font-weight: 500; }
+.rail li.locked > a { opacity: .5; }
+.rail .num { font: 12px var(--mono); color: var(--ink-3); }
+.rail li.now .num, .rail li.now .nm { color: var(--accent-ink, var(--accent)); }
+.rail .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail .pips { display: flex; gap: 2px; }
+.rail .pips i { width: 8px; height: 4px; border-radius: 1px; background: var(--rule-2); }
+.rail .pips i.ok { background: var(--right); }
+.rail .sub { margin: 2px 0 6px 28px; border-left: 1px solid var(--rule-2); }
+.rail .sub a { display: block; padding: 3px 8px; font-size: 12.5px; color: var(--ink-3); }
+.rail .sub li.on a { color: var(--ink); font-weight: 500; }
+.rail .sub li.done a { color: var(--right); }
+.page.m2 { max-width: none; border: 0; min-width: 0; }
+@media (max-width: 900px) { .shell { grid-template-columns: 1fr; } .rail { position: static; height: auto; } }
+
+/* home: One step's course page */
+.grid.homegrid { grid-template-columns: minmax(0, 820px); }
+.homepage h1 { font: 400 36px/1.15 var(--display, serif); margin: 8px 0 12px; }
+.homepage .end { font-size: 17px; color: var(--ink-2); max-width: 64ch; }
+.homepage .go { display: flex; align-items: center; gap: 16px; margin: 16px 0 32px; }
+.homepage .go .btn { margin: 0; display: inline-flex; align-items: center; text-decoration: none; }
+.homepage h2 { font: 500 15px var(--sans, Inter, sans-serif); margin: 28px 0 8px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.course { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.course a { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--rule); color: inherit; text-decoration: none; }
+.course a:hover { background: var(--raised); }
+.course .num { font: 13px var(--mono); color: var(--ink-3); }
+.course .t b { display: block; font-weight: 500; font-size: 16px; }
+.course .t span { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.course .pips { font: 13px var(--mono); letter-spacing: 2px; color: var(--ink-3); }
+.course li.done .pips, .course li.done .num { color: var(--right); }
+.course li.now .t b { color: var(--accent-ink, var(--accent)); }
+.course li.locked { opacity: .55; }
+
+/* One step's progress bars and part tabs (playground/style.css .ladder), in M2's palette */
+.m2 { --pass: #4b6a4e; --pass-bg: #e7ede5; --warn: #7a6435; --warn-bg: #f2ecdf; }
+.rail { --pass: #4b6a4e; --warn: #b08a3e; }
+.rail > ol > li > a { grid-template-columns: 24px 1fr; grid-template-rows: auto auto; row-gap: 4px; padding: 6px 8px 8px; }
+.rail .bar { grid-column: 2; display: flex; gap: 2px; height: 6px; }
+.rail .bar i { flex: 1; background: var(--rule-2); }
+.rail .bar i.ok { background: var(--pass); }
+.rail li.now .bar i:not(.ok) { background: var(--warn); opacity: .45; }
+.rail li.now .bar i:not(.ok):first-of-type, .rail li.now .bar i.ok + i:not(.ok) { opacity: 1; }
+.rail li.done .num, .rail li.done .nm { color: var(--pass); }
+.rail li.now .num, .rail li.now .nm { color: var(--warn); }
+.rail li.on .nm { color: var(--ink); }
+.parts { align-items: center; padding: 12px 32px; border-bottom: 1px solid var(--rule); gap: 6px; }
+.parts .where { flex-basis: 100%; font: 13px var(--mono); color: var(--ink-3); margin-bottom: 4px; }
+.parts a { border-radius: 0; border-color: var(--rule); font-size: 13px; }
+.parts a.done { color: var(--pass); background: var(--pass-bg); border-color: transparent; }
+.parts a.now { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
+.parts a.on { border-color: currentColor; }
+.course .bar { display: flex; gap: 2px; width: 72px; height: 6px; align-self: center; }
+.course .bar i { flex: 1; background: var(--rule-2); }
+.course .bar i.ok { background: var(--pass); }
+.course li.now .bar i:not(.ok) { background: var(--warn); }
+.course li.done .num { color: var(--pass); } .course li.now .num { color: var(--warn); }
+.grid.homegrid .left { border-top: 0; }
+.rail .later { margin: 16px 8px 0; font: 12px var(--mono); color: var(--ink-3); }
+
+/* bars show only passed parts: green when passed, grey otherwise, nothing amber */
+.rail li.now .bar i:not(.ok), .course li.now .bar i:not(.ok) { background: var(--rule-2); opacity: 1; }
+
+/* green is for the bars only: names, numbers, tabs and ticks keep the normal text colours */
+.rail li.done .num, .rail li.now .num, .course li.done .num, .course li.now .num { color: var(--ink-3); }
+.rail li.done .nm, .rail li.now .nm, .course li.now .t b { color: var(--ink-2); }
+.rail li.on .nm { color: var(--ink); }
+.rail .sub li.done a { color: var(--ink-3); }
+.rail .sub li.on a { color: var(--ink); }
+.parts a.done, .parts a.now { color: var(--ink-2); background: none; border-color: var(--rule); }
+.parts a.on { color: var(--ink); border-color: var(--ink); }
+.parts .ok, .course li.done .pips { color: var(--ink-3); }
+
+/* M3: the pedagogy fixes */
+.rail .home .draft { font: 12px var(--mono); color: var(--ink-3); }
+.guidetext .task { border: 1px solid var(--ink); border-radius: 12px; padding: 16px 20px; margin: 0 0 16px; }
+.guidetext .task h3 { margin: 0 0 8px; font: 500 16px var(--sans, Inter, sans-serif); }
+.guidetext .foldlabel { font: 12px var(--mono); color: var(--ink-3); margin: 16px 0 4px; }
+.guidetext details.fold { border-top: 1px solid var(--rule); }
+.guidetext details.fold > summary { cursor: pointer; padding: 8px 0; font-weight: 500; display: flex; gap: 12px; align-items: baseline; }
+.guidetext details.fold > summary .n { font: 12px var(--mono); color: var(--ink-3); font-weight: 400; }
+.guidetext details.fold.added > summary { color: var(--accent-ink, var(--ink)); }
+.cost { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; margin: 16px 0; }
+.cost h3 { margin: 0 0 4px; font: 500 15px var(--sans, Inter, sans-serif); }
+.cost p { margin: 4px 0; }
+.trace { margin-top: 8px; }
+.trace summary { cursor: pointer; font-size: 13px; }
+.trace summary .n { font: 12px var(--mono); color: var(--ink-3); margin-left: 8px; }
+.trace .tw { overflow-x: auto; }
+.trace table { border-collapse: collapse; font: 12px var(--mono); margin-top: 8px; }
+.trace th, .trace td { padding: 3px 8px; border-bottom: 1px solid var(--rule); text-align: right; white-space: pre; }
+.trace tbody th { text-align: left; color: var(--ink-2); font-weight: 400; }
+.trace thead th { color: var(--ink-3); font-weight: 400; }
+.trace td.ch { background: var(--tint, #fdf6dc); }
+.trace td.x { color: #a33; }
+.trace tr.set td { color: var(--ink-3); font-size: 11px; text-align: left; vertical-align: top; }
+.trace tbody td:last-child { outline: 1px solid var(--ink-3); outline-offset: -1px; }
+.lint { margin-top: 16px; border-left: 3px solid var(--rule-2); padding-left: 12px; }
+.lint h3 { font: 500 14px var(--sans, Inter, sans-serif); margin: 0 0 4px; }
+.grid > * { min-width: 0; } .trace .tw { max-width: 100%; }
+#right { grid-template-columns: minmax(0, 1fr); } #right > *, ul.tests, ul.tests > li { min-width: 0; } ul.tests { grid-template-columns: minmax(0, 1fr); }

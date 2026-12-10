@@ -1,0 +1,324 @@
+// M2: one page per part. The part's diagram and end state at the top; the strips that this part
+// writes, with their code hidden, as the spec; your file and the real tests beside them. When the
+// part passes, each strip shows the worked code and its questions. Talks to /api/course/* like app.js.
+import { LESSONS, TERMS } from "./lessons/index.js";
+import { esc, inline, md } from "./md.js";
+
+const $ = (q, r = document) => r.querySelector(q);
+const params = new URLSearchParams(location.search);
+const S = { st: null, step: null, part: null, content: "", saved: "", run: null, running: false };
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+const stepOf = (id) => S.st.steps.find((s) => s.id === id);
+const lessonOf = (id) => LESSONS.find((l) => l.ID === id);
+const firstOpen = (s) => { const k = s.done_parts.indexOf(false); return k < 0 ? s.parts.length : k + 1; };
+const passed = () => stepOf(S.step).done_parts[S.part - 1];
+const url = (step, part) => `/m2/?step=${step}&part=${part}`;
+
+// ------------------------------------------------------------ the strips of a part
+const inPart = (L, n) => L.STRIPS.map((s, k) => [s, k]).filter(([s]) => (s.parts ?? [1]).includes(n));
+const earlier = (L, n) => L.STRIPS.map((s, k) => [s, k]).filter(([s]) => !(s.parts ?? [1]).includes(n) && Math.min(...(s.parts ?? [1])) < n);
+
+function partNote(s) {
+  const p = (s.parts ?? [1]).filter((x) => x !== S.part);
+  if (!p.length) return "";
+  const before = p.filter((x) => x < S.part), after = p.filter((x) => x > S.part);
+  return [before.length ? `started in part ${before.join(", ")}` : "", after.length ? `grows in part ${after.join(", ")}` : ""].filter(Boolean).join("; ");
+}
+
+function svLine(l) {
+  const i = l.indexOf("//");
+  return i < 0 ? esc(l) : esc(l.slice(0, i)) + `<span class="cm">${esc(l.slice(i))}</span>`;
+}
+const ranges = (s) => (!s.lines.length ? [] : Array.isArray(s.lines[0]) ? s.lines : [s.lines]);
+const lineCount = (s) => ranges(s).reduce((t, [a, b]) => t + b - a + 1, 0);
+const rangeText = (s) => ranges(s).map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
+function code(L, s) {   // each range of the strip, with a gap mark between ranges
+  const lines = L.CODE.split("\n");
+  return ranges(s).map(([a, b]) => lines.slice(a - 1, b).map((l, j) => `<div class="ln"><i>${a + j}</i><span>${svLine(l) || " "}</span></div>`).join("")).join('<div class="ln gap"><i>⋮</i><span></span></div>');
+}
+
+// terms: new the first time any strip of any lesson so far uses them
+function termsFold(L, k) {
+  const ids = L.STRIPS[k].terms ?? [];
+  if (!ids.length) return "";
+  const seen = new Set();
+  const li = LESSONS.indexOf(L);
+  LESSONS.slice(0, li).forEach((l) => l.STRIPS.forEach((s) => s.terms.forEach((t) => seen.add(t))));
+  L.STRIPS.slice(0, k).forEach((s) => s.terms.forEach((t) => seen.add(t)));
+  const fresh = ids.filter((t) => !seen.has(t)).length;
+  return `<details class="tf"><summary>${ids.length} term${ids.length > 1 ? "s" : ""}${fresh ? `, ${fresh} new` : ""}</summary><ul class="terms">${ids.map((id) => {
+    const t = TERMS[id];
+    return `<li><b>${esc(t.word)}</b> ${seen.has(id) ? esc(t.short) : `<span class="new">new</span> ${esc(t.full)}`}</li>`;
+  }).join("")}</ul></details>`;
+}
+
+function guessBox(q, a, key) {
+  const d = document.createElement("div"); d.className = "guess";
+  d.innerHTML = `<p class="q">${inline(q)}</p><textarea rows="1" placeholder="your guess"></textarea><button type="button" disabled>check</button><p class="a" hidden>${inline(a)}</p>`;
+  const ta = $("textarea", d), b = $("button", d);
+  ta.value = sessionStorage.getItem(key) ?? ""; b.disabled = !ta.value.trim();
+  ta.oninput = () => { sessionStorage.setItem(key, ta.value); b.disabled = !ta.value.trim(); };
+  ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!b.disabled) b.click(); } };
+  b.onclick = () => { $(".a", d).hidden = false; b.hidden = true; };
+  return d;
+}
+function pickBox(s) {
+  const d = document.createElement("div"); d.className = "opts";
+  d.innerHTML = `<p class="q">${inline(s.pick.q)}</p>`;
+  const bs = s.pick.options.map(([t, why, ok]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b._r = (mine) => { if (ok || mine) { b.className = ok ? "ok" : "no"; b.insertAdjacentHTML("beforeend", `<span class="why">${esc((ok ? "in the code: " : "") + why)}</span>`); } b.disabled = true; };
+    d.append(b); return b;
+  });
+  bs.forEach((b) => (b.onclick = () => bs.forEach((x) => x._r(x === b))));
+  return d;
+}
+
+// ------------------------------------------------------------ the page
+function nav() {
+  const steps = S.st.steps;
+  const row = (st, k) => {
+    const cls = [st.id === S.step && !S.home ? "on" : "", st.complete ? "done" : st.id === S.st.current ? "now" : "", st.unlocked || st.complete ? "" : "locked"].join(" ");
+    const pips = `<span class="bar">${st.done_parts.map((d) => `<i class="${d ? "ok" : ""}"></i>`).join("")}</span>`;
+    let h = `<li class="${cls}"><a href="${url(st.id, st.complete ? 1 : Math.min(firstOpen(st), st.parts.length))}" title="${esc(st.objective || st.title)}">
+      <span class="num">${k + 1}</span><span class="nm">${esc(lessonOf(st.id)?.TITLE ?? st.title)}</span>${pips}</a>`;
+    if (st.id === S.step && !S.home) h += `<ol class="sub">${st.parts.map((p, i) =>
+      `<li class="${p.n === S.part ? "on" : ""} ${st.done_parts[i] ? "done" : ""}"><a href="${url(st.id, p.n)}">${st.done_parts[i] ? "✓" : p.n} ${esc(p.title)}</a></li>`).join("")}</ol>`;
+    return h + "</li>";
+  };
+  const done = steps.reduce((t, x) => t + x.done_parts.filter(Boolean).length, 0), total = steps.reduce((t, x) => t + x.parts.length, 0);
+  $("#rail").innerHTML = `<a class="home ${S.home ? "on" : ""}" href="/m2/?home=1">beyond-tinygpu<span class="n">${done} of ${total} parts pass</span></a>
+    <span class="grp">1–12 · tiny-gpu</span><ol>${steps.slice(0, 12).map((x, k) => row(x, k)).join("")}</ol>
+    <span class="grp">13–17 · beyond tiny-gpu</span><ol>${steps.slice(12).map((x, k) => row(x, k + 12)).join("")}</ol>`;
+  if (S.home) { $("#parts").innerHTML = ""; return; }
+  const s = stepOf(S.step), k = steps.indexOf(s);
+  $("#parts").innerHTML = `<div class="where">Step ${k + 1} of ${steps.length}: ${esc(lessonOf(s.id)?.TITLE ?? s.title)} · part ${S.part} of ${s.parts.length}</div>` + s.parts.map((p, i) =>
+    `<a class="${p.n === S.part ? "on" : ""} ${s.done_parts[i] ? "done" : ""} ${!s.done_parts[i] && p.n === firstOpen(s) ? "now" : ""}" href="${url(S.step, p.n)}">${s.done_parts[i] ? "✓ " : ""}Part ${p.n}: ${esc(p.title)}</a>`).join("");
+}
+
+// ------------------------------------------------------------ home: One step's course page
+function home() {
+  const steps = S.st.steps, cur = stepOf(S.st.current), ck = steps.indexOf(cur), cp = Math.min(firstOpen(cur), cur.parts.length);
+  const done = steps.reduce((t, x) => t + x.done_parts.filter(Boolean).length, 0), total = steps.reduce((t, x) => t + x.parts.length, 0);
+  const row = (st, k) => `<li class="${st.complete ? "done" : st.id === S.st.current ? "now" : st.unlocked ? "" : "locked"}">
+    <a href="${url(st.id, st.complete ? 1 : Math.min(firstOpen(st), st.parts.length))}"><span class="num">${k + 1}</span>
+    <span class="t"><b>${esc(lessonOf(st.id)?.TITLE ?? st.title)}</b><span>${esc(st.objective || st.why || "")}</span></span>
+    <span class="bar">${st.done_parts.map((d) => `<i class="${d ? "ok" : ""}"></i>`).join("")}</span></a></li>`;
+  document.querySelector(".grid").classList.add("homegrid");
+  $("#right").remove();
+  $("#left").innerHTML = `<section class="homepage">
+    <h1>Build a GPU yourself, one tested part at a time</h1>
+    <p class="end">At the end, your GPU draws the ball in <b>4,907 cycles</b> with every pixel right. tiny-gpu takes <b>30,849</b> and gets <b>46 pixels wrong</b>. Then your design is laid out as a chip.</p>
+    <p class="go"><a class="btn primary" href="${url(cur.id, cp)}">Continue: step ${ck + 1}, ${esc(lessonOf(cur.id)?.TITLE ?? cur.title)}, part ${cp}</a><span class="n">${done} of ${total} parts pass</span></p>
+    <h2>Steps 1–12: tiny-gpu <span class="n">your GPU runs matadd (C = A + B) on 2 cores × 4 threads</span></h2>
+    <ol class="course">${steps.slice(0, 12).map((x, k) => row(x, k)).join("")}</ol>
+    <h2>Steps 13–17: beyond tiny-gpu <span class="n">each adds one thing and is measured on the ball</span></h2>
+    <ol class="course">${steps.slice(12).map((x, k) => row(x, k + 12)).join("")}</ol>
+  </section>`;
+}
+
+function left() {
+  const L = lessonOf(S.step), s = stepOf(S.step), p = s.parts[S.part - 1], idx = S.st.steps.indexOf(s);
+  const el = $("#left"), done = passed();
+  el.innerHTML = `
+    <section class="endstate">
+      <span class="n">step ${idx + 1} · part ${S.part} of ${s.parts.length}</span>
+      <h2>${esc(p.title)}</h2>
+      <p class="end"><span class="k">When the step is done</span> ${inline(L.END)}</p>
+      <details class="pic" ${S.part === 1 ? "open" : ""}><summary>Where it sits</summary><a href="/end/${S.step}.svg" target="_blank" rel="noopener"><img src="/end/${S.step}.svg" alt="Where ${esc(s.title)} sits, and the finished module's ports"></a></details>
+    </section>
+    <section class="recall" id="recall"></section>
+    <section class="spec">
+      <div class="spechead"><h2>${L.STRIPS.some((x) => x.md) ? "This part" : "Write these"}</h2><span class="n">${done ? "passed: the worked code is below" : "the worked code appears when this part's tests pass"}</span></div>
+      <ol class="strips" id="strips"></ol>
+      ${earlier(L, S.part).length ? `<details class="already"><summary>Already in your file from earlier parts</summary><ul>${earlier(L, S.part).map(([x, k]) => `<li><span class="n">${x.parts ? `part ${x.parts[0]}` : k + 1}</span> ${esc(x.title)}</li>`).join("")}</ul></details>` : ""}
+    </section>
+    ${L.STRIPS.some((x) => x.md) ? "" : `<details class="guide" id="guide"><summary>The guide for this part</summary><div class="md">loading</div></details>`}
+    <p class="next" id="nextp"></p>`;
+
+  // recall: the previous part's questions, or the last step's recall cards for part 1
+  const rc = $("#recall");
+  let cards = [];
+  if (S.part > 1) cards = inPart(L, S.part - 1).map(([x]) => x.predict).slice(0, 3);
+  else { const prev = LESSONS[LESSONS.indexOf(L) - 1]; if (prev) cards = prev.RECALL.slice(0, 2); }
+  if (cards.length) {
+    rc.innerHTML = `<h2>Before you start <span class="opt">from ${S.part > 1 ? `part ${S.part - 1}` : esc(LESSONS[LESSONS.indexOf(L) - 1].TITLE)}</span></h2><ol class="ex"></ol>`;
+    cards.forEach(([q, a], i) => { const li = document.createElement("li"); li.append(guessBox(q, a, `m2.r.${S.step}.${S.part}.${i}`)); $(".ex", rc).append(li); });
+  } else rc.remove();
+
+  const ol = $("#strips");
+  inPart(L, S.part).forEach(([x, k]) => {
+    const li = document.createElement("li"); li.className = "card" + (done ? " open" : "");
+    const note = partNote(x);
+    li.innerHTML = x.md ? `
+      <div class="md guidetext">${md(x.md)}</div>
+      ${done ? (ranges(x).length ? `<div class="worked"><span class="k">worked code, lines ${rangeText(x)}</span><div class="code">${code(L, x)}</div></div>` : `<p class="n">This part adds no code: the tests measure what you built.</p>`) + `<div class="qs"></div>` : ""}` : `<span class="n">strip ${k + 1} · ${lineCount(x)} line${lineCount(x) > 1 ? "s" : ""}${note ? ` · ${note}` : ""}</span>
+      <h3>${esc(x.title)}</h3>
+      <dl class="slots">${x.problem ? `<dt>Problem</dt><dd>${inline(x.problem)}</dd>` : ""}<dt>Does</dt><dd>${inline(x.does)}</dd>${x.why ? `<dt>Why</dt><dd>${inline(x.why)}</dd>` : ""}${x.cost ? `<dt>Cost</dt><dd>${inline(x.cost)}</dd>` : ""}</dl>
+      ${termsFold(L, k)}
+      ${done ? `<div class="worked"><span class="k">worked code, lines ${rangeText(x)}</span><div class="code">${code(L, x)}</div></div><div class="qs"></div>` : ""}`;
+    if (done) { const qs = $(".qs", li); qs.append(guessBox(x.predict[0], x.predict[1], `m2.p.${S.step}.${k}`), pickBox(x)); }
+    ol.append(li);
+  });
+
+  if ($("#guide")) api(`/api/course/guide?step=${S.step}&part=${S.part}`).then((g) => { $("#guide .md").innerHTML = md(g.text); }).catch(() => { $("#guide .md").textContent = "The guide couldn't be loaded."; });
+
+  const np = $("#nextp");
+  if (done) {
+    const nextPart = s.parts[S.part], nextStep = S.st.steps[idx + 1];
+    np.innerHTML = nextPart ? `<a class="btn primary" href="${url(S.step, S.part + 1)}">Next: part ${S.part + 1}, ${esc(nextPart.title)}</a>`
+      : nextStep ? `<a class="btn primary" href="${url(nextStep.id, 1)}">Step done. Next: ${esc(lessonOf(nextStep.id)?.TITLE ?? nextStep.title)}</a>` : "Your GPU is complete.";
+  } else np.remove();
+  milestone(s);
+}
+
+// ------------------------------------------------------------ finish lines: the chips, and the ball
+// Numbers: counted from each chip's .gds the same way (cells = standard cells minus fill, tap, decap and diodes);
+// the 8x2 is Feranno/tt-beyond-tinygpu's two-warps run 48035242499 (commit a3284e5), sky130, 0 flow errors.
+// Clock counts: course/tests/bench_common.py CARD. Ball pixels: img/ball.json (from guide/end/traces.json).
+const VIEW = "https://gds-viewer.tinytapeout.com/?model=";
+const CHIP_3X2 = { src: "/m2/img/chip-3x2-tinygpu.jpg", w: 509, h: 226, name: "tiny-gpu's design (one core), laid out",
+  facts: "3x2 tiles, 509 × 226 µm, sky130 · 7,174 cells, 1,027 of them flip-flops",
+  gds: "https://feranno.github.io/projects/beyond-tinygpu/tt_um_beyond_tinygpu.gds" };
+const CHIP_8X2 = { src: "/m2/img/chip-8x2.jpg", w: 1378, h: 226, name: "Your GPU, laid out",
+  facts: "8x2 tiles, 1,378 × 226 µm, sky130 · 17,063 cells, 2,873 of them flip-flops",
+  gds: "https://raw.githubusercontent.com/Feranno/tt-beyond-tinygpu/tinytapeout-layout/tt_um_feranno_beyond_tinygpu.gds" };
+const chipFig = (c, scale) => `<figure class="chip"><img src="${c.src}" alt="${esc(c.name)}: the layout, one colour per layer" style="width:${scale}%"><figcaption><b>${esc(c.name)}</b><span class="n">${esc(c.facts)}</span><a href="${VIEW}${c.gds}" target="_blank" rel="noopener">Open it in 3D in Tiny Tapeout's viewer</a></figcaption></figure>`;
+const SAME = [
+  "The instruction set: 16-bit instructions, 8-bit data, R0 to R12 plus the three read-only thread registers.",
+  "Per thread: registers, an ALU, an LSU and a PC, four threads to a block.",
+  "One fetcher and one decoder per instruction stream, and the same stages: FETCH, DECODE, REQUEST, WAIT, EXECUTE, UPDATE.",
+  "Memory outside the chip, reached through the valid/ready handshake; on Tiny Tapeout, through the same pins and host bridge.",
+];
+const DIFF = [
+  ["Branches", "tiny-gpu's design follows thread 0's next PC, so threads that should branch differently go along: 46 wrong pixels on the ball. Yours keeps a PC per thread, runs the lowest and switches the rest off (step 13)."],
+  ["Instructions", "tiny-gpu's design goes to program memory for every instruction. Yours keeps the last 32 in a cache next to the core (step 14)."],
+  ["Overlap", "tiny-gpu's design fetches only after UPDATE. Yours fetches the next instruction during REQUEST and skips FETCH when it guessed right (step 15)."],
+  ["Blocks in the core", "tiny-gpu's design runs one block at a time. Yours holds two warps, each with its own registers, PCs and LSUs, sharing the four ALUs and the instruction port (step 16)."],
+  ["Cost", "2.4 times the cells (7,174 to 17,063) and 2.8 times the flip-flops (1,027 to 2,873): 8x2 tiles instead of 3x2."],
+];
+
+function milestone(s) {
+  if (!s.complete || S.part !== s.parts.length || !["gpu", "tapeout"].includes(S.step)) return;
+  const sec = document.createElement("section"); sec.className = "milestone";
+  if (S.step === "gpu") {
+    sec.innerHTML = `<span class="n">step 12 done</span><h2>You've rebuilt tiny-gpu</h2>
+      <p>Two cores of four threads, a dispatcher, two memory controllers: the design tiny-gpu describes. Built with one core and run through the chip tools, it comes out like this: rows of cells crossed by metal wire; the pink stripes carry power.</p>
+      ${chipFig(CHIP_3X2, 100)}
+      <p class="n">Steps 13 to 16 make it faster, and step 17 lays your version out the same way.</p>`;
+  } else {
+    sec.innerHTML = `<span class="n">step 17 done</span><h2>The chip, and what it draws</h2>
+      <p>Both chips at the same scale. Yours needs the largest Tiny Tapeout size, 8x2 tiles.</p>
+      ${chipFig(CHIP_3X2, (100 * CHIP_3X2.w / CHIP_8X2.w).toFixed(1))}${chipFig(CHIP_8X2, 100)}
+      <h3>What's the same</h3><ul class="cmp">${SAME.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h3>What's different</h3><dl class="cmp">${DIFF.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      <h3>The ball, on both</h3>
+      <p>255 threads, one pixel each, one core, memory that answers in 10 clocks. Outlined in red: a pixel that differs from the kernel's expected output. Grey, bottom right: pixel 255, which has no thread.</p>
+      <div class="balls"><figure><canvas id="ball-tiny" width="256" height="256"></canvas><figcaption><b>tiny-gpu's design</b><span class="n">30,849 clocks · 46 pixels wrong: threads that should branch differently follow thread 0</span></figcaption></figure>
+      <figure><canvas id="ball-yours" width="256" height="256"></canvas><figcaption><b>Your GPU</b><span class="n">4,907 clocks · every pixel right</span></figcaption></figure></div>
+      <table class="steps"><tr><th>after step</th><th>clocks</th><th>change</th></tr>
+        ${[["12 tiny-gpu's design", 30849], ["13 branch divergence", 31809], ["14 instruction cache", 15238], ["15 pipelining", 9416], ["16 warp scheduling", 4907]]
+          .map(([n, c], i, a) => `<tr><td>${n}</td><td>${c.toLocaleString()}</td><td>${i ? `${Math.round((c - a[i - 1][1]) * 100 / a[i - 1][1])}%` : ""}</td></tr>`).join("")}</table>
+      <p class="n">These are the worked solution's numbers; your own runs printed yours in each step's part 3.</p>`;
+    fetch("/m2/img/ball.json").then((r) => r.json()).then((d) => { drawBall($("#ball-tiny", sec), d.tiny, d.ref); drawBall($("#ball-yours", sec), d.ref, d.ref); });
+  }
+  $("#left").append(sec);
+}
+
+function drawBall(cv, px, want) {   // 16 × 16 pixels; pixel 255 has no thread (255 threads)
+  const g = cv.getContext("2d"), k = cv.width / 16;
+  for (let i = 0; i < 256; i++) {
+    const x = (i % 16) * k, y = Math.floor(i / 16) * k;
+    if (i === 255) { g.fillStyle = "#e8e4dc"; g.fillRect(x, y, k, k); continue; }
+    g.fillStyle = `rgb(${px[i]},${px[i]},${px[i]})`; g.fillRect(x, y, k, k);
+    if (px[i] !== want[i]) { g.strokeStyle = "#d6453d"; g.lineWidth = 2; g.strokeRect(x + 1.5, y + 1.5, k - 3, k - 3); }
+  }
+}
+
+// ------------------------------------------------------------ your file and the tests
+function right() {
+  const s = stepOf(S.step);
+  $("#right").innerHTML = `
+    <div class="ed">
+      <div class="edhead"><code>course/${esc(s.file)}</code><span class="saved" id="saved"></span></div>
+      <div class="edbody"><pre class="gut" id="gut" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocapitalize="off" aria-label="your ${esc(s.file)}"></textarea></div>
+      <div class="edfoot"><button class="btn" id="save">save</button><button class="btn primary" id="runb">run the tests</button><span class="n" id="cmd"></span></div>
+    </div>
+    <div class="results" id="results"></div>`;
+  const ta = $("#src");
+  ta.value = S.content;
+  const gutter = () => { $("#gut").textContent = ta.value.split("\n").map((_, i) => i + 1).join("\n"); $("#gut").scrollTop = ta.scrollTop; };
+  const mark = () => { $("#saved").textContent = ta.value === S.saved ? "saved" : "not saved"; };
+  ta.oninput = () => { S.content = ta.value; gutter(); mark(); };
+  ta.onscroll = () => { $("#gut").scrollTop = ta.scrollTop; };
+  ta.onkeydown = (e) => {
+    if (e.key === "Tab") { e.preventDefault(); ta.setRangeText("  ", ta.selectionStart, ta.selectionEnd, "end"); ta.oninput(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
+  };
+  $("#save").onclick = save; $("#runb").onclick = run;
+  gutter(); mark(); results();
+}
+
+async function save() {
+  await api("/api/course/save", { step: S.step, content: S.content });
+  S.saved = S.content; $("#saved").textContent = "saved";
+}
+
+async function run() {
+  if (S.running) return;
+  S.running = true; $("#runb").disabled = true; $("#runb").textContent = "running";
+  try {
+    const was = passed();
+    S.run = await api("/api/course/run", { step: S.step, content: S.content });
+    S.saved = S.content; S.st = S.run.state;
+    nav(); results();
+    if (passed() !== was) left();     // this part just passed (or stopped passing): redraw the spec
+    $("#saved").textContent = "saved";
+  } catch (e) {
+    S.run = { note: String(e.message), tests: [], errors: [] }; results();
+  } finally {
+    S.running = false; $("#runb").disabled = false; $("#runb").textContent = "run the tests";
+  }
+}
+
+function results() {
+  const r = S.run, el = $("#results");
+  if (!r) { el.innerHTML = `<p class="n">The tests run every part up to the first one not yet passed, on your saved file.</p>`; return; }
+  $("#cmd").textContent = r.command ?? "";
+  let h = "";
+  const errs = (r.errors ?? []).filter((e) => e.severity === "error");
+  if (errs.length) h += `<h3>Doesn't compile</h3><ul class="errs">${errs.map((e) => `<li><span class="n">line ${e.line}</span> ${inline(e.message)}</li>`).join("")}</ul>`;
+  if (r.note) h += `<p class="note">${inline(r.note)}</p>`;
+  if (r.tests?.length) {
+    const ok = r.tests.filter((t) => t.status === "pass").length;
+    h += `<h3>${ok} of ${r.tests.length} tests pass</h3><ul class="tests">${r.tests.map((t) => `<li class="${t.status}"><span class="st">${t.status}</span> <span class="tn">${esc(t.name)}</span>${t.status === "fail" ? `<div class="msg">${inline(t.message ?? "")}</div>${t.hint ? `<div class="hint">${inline(t.hint)}</div>` : ""}` : ""}</li>`).join("")}</ul>`;
+  }
+  el.innerHTML = h;
+}
+
+// ------------------------------------------------------------ start
+async function start() {
+  S.st = await api("/api/course");
+  S.home = params.has("home") || !params.get("step");
+  if (S.home) { document.title = "beyond-tinygpu"; nav(); home(); return; }
+  S.step = params.get("step") && stepOf(params.get("step")) ? params.get("step") : S.st.current;
+  const s = stepOf(S.step);
+  S.part = Math.min(Math.max(1, +params.get("part") || Math.min(firstOpen(s), s.parts.length)), s.parts.length);
+  document.title = `${lessonOf(S.step)?.TITLE ?? s.title}, part ${S.part}`;
+  const f = s.exists ? await api(`/api/course/file?step=${S.step}`) : await api("/api/course/create", { step: S.step });
+  S.content = S.saved = f.content ?? "";
+  nav(); left(); right();
+  addEventListener("beforeunload", () => {
+    if (S.content !== S.saved) navigator.sendBeacon?.("/api/course/save", new Blob([JSON.stringify({ step: S.step, content: S.content })], { type: "application/json" }));
+  });
+}
+start().catch((e) => { $("#left").innerHTML = `<p class="note">${esc(e.message)}</p>`; });

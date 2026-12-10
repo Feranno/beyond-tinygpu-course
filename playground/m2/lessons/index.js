@@ -1,0 +1,20 @@
+// The lessons, in course order. More are added as they're written.
+import * as alu from "./alu.js";
+import * as registers from "./registers.js";
+import * as decoder from "./decoder.js";
+import * as pc from "./pc.js";
+import * as lsu from "./lsu.js";
+import * as fetcher from "./fetcher.js";
+import * as mem_controller from "./mem_controller.js";
+import * as dcr from "./dcr.js";
+import * as scheduler from "./scheduler.js";
+import * as dispatcher from "./dispatcher.js";
+import * as core from "./core.js";
+import * as gpu from "./gpu.js";
+import * as divergence from "./divergence.js";
+import * as cache from "./cache.js";
+import * as pipeline from "./pipeline.js";
+import * as warps from "./warps.js";
+import * as tapeout from "./tapeout.js";
+export const LESSONS = [alu, registers, decoder, pc, lsu, fetcher, mem_controller, dcr, scheduler, dispatcher, core, gpu, divergence, cache, pipeline, warps, tapeout];
+export const TERMS = Object.assign({}, ...LESSONS.map((l) => l.TERMS));

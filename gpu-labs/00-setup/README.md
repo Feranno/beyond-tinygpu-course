@@ -9,7 +9,7 @@
 ## Steps
 
 1. Start a machine with an NVIDIA GPU (see the track README).
-   - On Colab: Runtime → Change runtime type → T4 GPU. Then in a cell, run `!git clone <your repo>` and `%cd beyond-tinygpu/gpu-labs/00-setup`, and run commands with a leading `!`.
+   - On Colab: Runtime → Change runtime type → T4 GPU. Then in a cell, run `!git clone <your repo>` and `%cd beyond-tinygpu-course/gpu-labs/00-setup`, and run commands with a leading `!`.
    - On a VM: use an image with the CUDA toolkit installed (AWS "Deep Learning Base" images and Google Cloud "Deep Learning VM" images have it).
 2. Run `./check.sh`. If line 3 fails with `ERR_NVGPUCTRPERM`, run `sudo env "PATH=$PATH" ./check.sh` (plain `sudo` drops the PATH that finds `nvcc` and `ncu`). If it still fails, this machine can't run the profiler: you can do lab 1 here, but not labs 2–8.
 3. Read `hello.cu`. It's 50 lines and you'll reuse all of it.

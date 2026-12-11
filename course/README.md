@@ -10,7 +10,7 @@ Where it ends, and what's left to improve: [GOALS.md](GOALS.md).
 You need Python 3, Icarus Verilog 12+ and cocotb 2.x. From a terminal:
 
 ```sh
-git clone https://github.com/Feranno/beyond-tinygpu && cd beyond-tinygpu
+git clone https://github.com/Feranno/beyond-tinygpu-course && cd beyond-tinygpu-course
 brew install icarus-verilog                          # Linux: sudo apt install iverilog
 python3 -m venv .venv && .venv/bin/pip install cocotb
 make playground                                      # opens http://127.0.0.1:8765
@@ -24,7 +24,7 @@ If something is missing, the page says what and how to install it.
 ## Coming back
 
 ```sh
-cd beyond-tinygpu
+cd beyond-tinygpu-course
 make playground        # opens the course page; Continue goes to the first part you haven't finished
 ```
 

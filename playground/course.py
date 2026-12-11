@@ -47,7 +47,7 @@ def find_step(sid):
 def state():
     """Every step with its parts, which are done, and where you are now."""
     c, prog = course(), progress()
-    steps, unlocked = [], True
+    steps = []
     for s in c["steps"]:
         parts = s.get("parts", [])
         done = [bool(prog.get(f"{s['id']}_{p['n']}")) for p in parts]
@@ -58,11 +58,10 @@ def state():
             "exists": (BOX / s["file"]).exists(),
             "done_parts": done,
             "complete": complete,
-            "unlocked": unlocked,
+            "unlocked": True,                # every step is open; "current" is still the first one not finished
             "written": written,
         })
-        unlocked = unlocked and complete
-    current = next((s for s in steps if s["unlocked"] and not s["complete"]), steps[-1])
+    current = next((s for s in steps if not s["complete"]), steps[-1])
     return {"steps": steps, "current": current["id"], "goal": c.get("goal")}
 
 

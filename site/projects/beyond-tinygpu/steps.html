@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back-of-envelope cycle counts</title>
+<style>
+  :root { --text: #161616; --muted: #6b6b6b; --line: #d4d4d4; --fetch: #4a86e8; --rw: #b9b9b9; --alu: #e3a008; --w1: #e07b2e;
+          --serif: "Spectral", Georgia, serif; --mono: "SF Mono", Menlo, Consolas, monospace; }
+  body { margin: 0; background: #ecebe7; color: var(--text); font: 17px/1.5 var(--serif); }
+  .card { max-width: 860px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 28px 34px 26px; }
+  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 22px; }
+  .tabs button { flex: 1; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: 13px var(--mono); color: var(--muted); cursor: pointer; }
+  .tabs button[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 700; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0 0 6px; font-weight: 600; }
+  .idea { margin: 0 0 4px; font-size: 18px; }
+  .plain { margin: 0 0 18px; color: var(--muted); font-size: 16px; }
+  .watch { display: inline-block; margin: 0 0 18px; padding: 6px 12px; border-left: 4px solid var(--alu); background: #fff8e6; font-size: 16px; }
+  .rows { display: grid; grid-template-columns: 190px 1fr; row-gap: 10px; align-items: center; font: 13px var(--mono); }
+  .rows .name { color: var(--muted); }
+  .rows .name b { color: var(--text); font-weight: 600; }
+  .track { display: grid; grid-template-columns: repeat(48, 1fr); gap: 2px; height: 30px; }
+  .track span { background: #f3f3f3; border-radius: 2px; }
+  .track span.f { background: var(--fetch); } .track span.rw { background: var(--rw); } .track span.alu { background: var(--alu); }
+  .track span.w1.f { background: #9ec0f5; } .track span.w1.rw { background: #dcdcdc; } .track span.w1.alu { background: var(--w1); }
+  .track span.now { outline: 2px solid var(--text); outline-offset: 1px; }
+  .doing { grid-column: 2; font: 15px var(--mono); min-height: 22px; }
+  .score { display: flex; gap: 28px; margin: 22px 0 6px; font: 14px var(--mono); }
+  .score b { font-size: 22px; }
+  .whole { color: var(--muted); font: 13px var(--mono); margin: 0; }
+  .controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 22px; }
+  .controls button { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; font-size: 14px; cursor: pointer; }
+  .controls button:hover { border-color: var(--text); }
+  .controls .next { width: auto; padding: 0 16px; border-radius: 19px; font: 13px var(--mono); }
+  .clk { min-width: 90px; text-align: right; color: var(--muted); font: 13px var(--mono); }
+  .speed { min-width: 52px; padding: 2px 0; border-bottom: 1px dotted var(--muted); font: 13px var(--mono); text-align: center; cursor: ew-resize; user-select: none; touch-action: none; }
+  .speed:hover, .speed.dragging, .speed:focus-visible { border-bottom-style: solid; border-color: var(--text); outline: none; }
+  .hw { margin: 0 0 22px; }
+  .hw svg { display: block; width: 100%; height: auto; }
+  .hw svg text { font-family: var(--mono); }
+  .cost { margin: 6px 0 0; font: 13px var(--mono); color: var(--muted); }
+  .cost b { color: var(--text); }
+  .code { margin: 0 0 20px; padding: 14px 18px; background: #f6f5f1; border-radius: 10px; font: 13px/1.55 var(--mono); overflow-x: auto; }
+  .predict { margin: 0 0 24px; padding: 16px 20px 6px; border: 1px solid var(--line); border-radius: 12px; }
+  .predict h3 { margin: 0 0 10px; font: 600 15px var(--mono); }
+  .predict h3 span { font-weight: 400; color: var(--muted); margin-left: 8px; font-size: 13px; }
+  .predict ol { margin: 0; padding-left: 22px; }
+  .predict li { margin: 0 0 16px; }
+  .predict li p { margin: 0 0 6px; }
+  .predict textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: 14px var(--mono); resize: vertical; }
+  .predict .row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  .predict .row button { padding: 5px 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff; font: 13px var(--mono); cursor: pointer; }
+  .predict .row button:disabled { opacity: .4; cursor: default; }
+  .predict .ans { margin: 8px 0 0; padding: 10px 14px; background: #f4f8f1; border-left: 3px solid #82b366; font-size: 15px; }
+  .check { position: relative; }
+  .check.locked > :not(.lock) { filter: blur(6px); opacity: .45; pointer-events: none; user-select: none; }
+  .lock { display: none; }
+  .check.locked .lock { display: flex; position: absolute; inset: 0; z-index: 3; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+  .lock p { margin: 0; max-width: 420px; font-size: 16px; }
+  .lock button, .nav button { padding: 7px 16px; border: 1px solid var(--line); border-radius: 18px; background: #fff; font: 13px var(--mono); cursor: pointer; }
+  .nav { display: flex; justify-content: flex-end; margin-top: 18px; }
+  .tabs button { font-size: 12px !important; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 18px; white-space: nowrap; margin: 16px 0 0; font: 12px var(--mono); color: var(--muted); }
+  .key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .plan { margin: 0 0 26px; padding: 0 0 20px; border-bottom: 1px solid var(--line); }
+  .plan .goal { margin: 0 0 10px; font-size: 18px; }
+  .plan ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .plan li { display: grid; grid-template-columns: 150px 1fr; gap: 12px; font-size: 15px; line-height: 1.4; }
+  .plan li button { text-align: left; padding: 0; border: 0; background: none; font: 13px var(--mono); color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .plan li.on button { font-weight: 700; text-decoration: none; }
+  .plan li.nb { color: var(--muted); }
+  .mapx img { display: block; width: 100%; height: auto; margin: 0 0 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .mapx table { width: 100%; border-collapse: collapse; font: 13px var(--mono); margin: 0 0 22px; }
+  .mapx td { padding: 6px 4px; border-top: 1px solid #eee; vertical-align: top; }
+  .mapx td:first-child { font-weight: 700; width: 150px; }
+  .mapx label { margin-right: 12px; white-space: nowrap; cursor: pointer; }
+  .mapx .verdict { display: block; margin-top: 4px; font-family: var(--serif); font-size: 15px; }
+  .mapx .ok { color: #3f7d2a; } .mapx .no { color: #b85450; }
+  #fixq { margin: 0 0 6px; }
+  .src { margin: 22px 0 0; font-size: 14px; color: var(--muted); }
+  .refs { margin: 26px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  .refs h3 { margin: 0 0 6px; font: 600 13px var(--mono); color: var(--text); }
+  .refs ol { margin: 0; padding-left: 22px; } .refs li { margin: 0 0 4px; } .refs a { color: inherit; }
+  .plan li.hide span { font-style: italic; }
+  .slidebox { margin: 0 0 24px; }
+  .slidebox img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .slidebox.locked { min-height: 260px; }
+  .runbox p { margin: 0 0 8px; font-size: 15px; } .runbox .code { margin: 0 0 8px; }
+  .runbox a { color: inherit; }
+  #check { margin-bottom: 22px; }
+  .which { display: flex; gap: 8px; margin: 0 0 12px; }
+  .which[hidden] { display: none; }
+  .which button { padding: 5px 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff; font: 13px var(--mono); color: var(--muted); cursor: pointer; }
+  .which button[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="plan">
+    <p class="goal"><b>The objective:</b> draw the ball (256 pixels, 25 instructions) in as few cycles as possible, with every pixel right. One line predicts every design: <b>cycles ≈ (instructions × cycles each + data-memory waits) ÷ groups taking turns</b>. Each step finds the biggest part of the cycles and changes one number in the line. Steps 1–4 are built and measured; 5–7 are design, not built; the final test is a kernel you haven't seen. A step's line appears here once you've written its fix.</p>
+    <ol id="plan"></ol>
+  </div>
+  <div class="tabs" role="group" aria-label="screens"></div>
+  <h1 id="title"></h1>
+  <p class="idea" id="idea"></p>
+  <p class="plain" id="plain"></p>
+  <pre class="code" id="code" hidden></pre>
+  <div class="which" id="which" hidden><button type="button" data-view="before">before the fix</button><button type="button" data-view="after">with your fix</button></div>
+  <div class="check" id="check">
+  <div class="lock" id="lock"><p>Write a guess for each question below first. This trace, with your fix built, is the answer key.</p><button type="button" id="unlock">show it anyway</button></div>
+  <p class="watch" id="watch"></p>
+  <div class="hw"><svg id="hw" viewBox="0 0 800 200" role="img" aria-label="the hardware on this screen"></svg>
+    <p class="cost" id="cost"></p></div>
+  <div class="rows">
+    <div class="name"><b>getting the instruction</b><br>from memory or the cache</div><div class="track" id="tf"></div>
+    <div class="name"><b>reading and writing</b><br>decode, data, write-back</div><div class="track" id="trw"></div>
+    <div class="name"><b>ALUs computing</b><br>the actual work</div><div class="track" id="talu"></div>
+    <div class="doing" id="doing"></div>
+  </div>
+  <div class="key" id="key"></div>
+  <div class="score"><span>ALUs busy <b id="busy">0</b> of <b id="ticks">0</b> cycles so far</span></div>
+  <p class="whole" id="whole"></p>
+  <div class="controls">
+    <span class="clk">cycle 0</span>
+    <button type="button" data-act="back" aria-label="back one cycle">‹</button>
+    <button type="button" data-act="play" aria-label="play">▶</button>
+    <button type="button" data-act="stop" aria-label="back to the start">■</button>
+    <button type="button" data-act="next" aria-label="forward one cycle">›</button>
+    <span class="speed" role="slider" tabindex="0" aria-label="speed" aria-valuemin="0" aria-valuemax="9">1×</span>
+  </div>
+  </div>
+  <div class="predict" id="tracebox" hidden>
+    <h3>Read the trace <span>count from the cells above; then check</span></h3>
+    <ol id="tq"></ol>
+  </div>
+  <div class="predict" id="fixbox" hidden>
+    <h3>Your fix <span>name the box, then the change; then check</span></h3>
+    <p id="fixq"></p><textarea id="fixta" placeholder="your fix"></textarea>
+    <div class="row"><button type="button" id="fixbtn">check</button></div><div class="ans" id="fixans" hidden></div>
+  </div>
+  <div class="predict" id="predict">
+    <h3 id="predh">Predict first <span>write a guess before you look; then check</span></h3>
+    <ol id="qs"></ol>
+  </div>
+  <div class="predict runbox" id="runbox" hidden>
+    <h3>Run it, then build it</h3>
+    <p>From your beyond-tinygpu folder, run the worked solution and compare its MEASURED line with your prediction:</p>
+    <pre class="code" id="runcmd"></pre>
+    <p id="buildp"></p>
+  </div>
+  <div class="check slidebox" id="slidebox" hidden>
+    <div class="lock"><p>Write a guess for each question above first. This slide is the answer key: where the cycles went, and what the fix changed.</p><button type="button" id="slideunlock">show it anyway</button></div>
+    <img id="slideimg" alt="">
+  </div>
+  <div class="nav"><button type="button" class="next" data-act="screen">next screen →</button></div>
+  <p class="src" id="src"></p>
+  <section class="refs"><h3>Sources</h3><ol>
+    <li>K. Fatahalian, M. Houston, "A Closer Look at GPUs," <i>Communications of the ACM</i> 51(10), 2008. How a shader core shares one instruction stream across many ALUs and keeps many threads to hide stalls. <a href="https://graphics.stanford.edu/~kayvonf/papers/fatahalianCACM.pdf">PDF, 8 pages</a>.</li>
+    <li>E. Lindholm, J. Nickolls, S. Oberman, J. Montrym, "NVIDIA Tesla: A Unified Graphics and Computing Architecture," <i>IEEE Micro</i> 28(2), 2008. The designers' own account of warps, divergence, multiply-add, coalescing and shared memory. <a href="https://www.cs.cmu.edu/afs/cs/academic/class/15869-f11/www/readings/lindholm08_tesla.pdf">PDF, 17 pages</a> (CMU course reading).</li>
+    <li>MIT 6.004, <i>Computation Structures</i>, lecture notes: <a href="https://computationstructures.org/lectures/beta/beta.html">L13 Building the Beta</a>, <a href="https://computationstructures.org/lectures/caches/caches.html">L14 The Memory Hierarchy</a>, <a href="https://computationstructures.org/lectures/pbeta/pbeta.html">L15 Pipelining the Beta</a>, <a href="https://computationstructures.org/lectures/parallel/parallel.html">L21 Parallel Processing</a> (Amdahl's law).</li>
+    <li>A. Majmudar, tiny-gpu: the starting design. <a href="https://github.com/adam-maj/tiny-gpu">github.com/adam-maj/tiny-gpu</a>.</li>
+    <li>beyond-tinygpu: the RTL, its tests and the recorded traces. <a href="https://github.com/Feranno/beyond-tinygpu">github.com/Feranno/beyond-tinygpu</a>.</li>
+  </ol></section>
+</div>
+<script type="module">
+// Data: ~/beyond-tinygpu/sandbox/guide/end/traces.json, the RTL windows behind the guide's cache, pipeline and
+// warp diagrams (cache.before, cache.after, pipeline.after, warps.after), 48 cycles each, same kernel (the ball).
+const D = {"start": {"clocks": 31809, "busy": 2.8, "from": 956, "rows": [{"name": "MUL R3, R2, R1", "segs": [[0, 15, "F"], [15, 1, "D"], [16, 1, "R"], [17, 1, "W"], [18, 1, "E"], [19, 1, "U"]]}, {"name": "SUB R3, R0, R3", "segs": [[20, 15, "F"], [35, 1, "D"], [36, 1, "R"], [37, 1, "W"], [38, 1, "E"], [39, 1, "U"]]}, {"name": "CONST R4, 7", "segs": [[40, 8, "F"]]}], "end": 48}, "cache": {"clocks": 15238, "busy": 5.9, "from": 723, "rows": [{"name": "MUL R3, R2, R1", "segs": [[0, 4, "F"], [4, 1, "D"], [5, 1, "R"], [6, 1, "W"], [7, 1, "E"], [8, 1, "U"]]}, {"name": "SUB R3, R0, R3", "segs": [[9, 4, "F"], [13, 1, "D"], [14, 1, "R"], [15, 1, "W"], [16, 1, "E"], [17, 1, "U"]]}, {"name": "CONST R4, 7", "segs": [[18, 4, "F"], [22, 1, "D"], [23, 1, "R"], [24, 1, "W"], [25, 1, "e"], [26, 1, "U"]]}, {"name": "CONST R5, 8", "segs": [[27, 4, "F"], [31, 1, "D"], [32, 1, "R"], [33, 1, "W"], [34, 1, "e"], [35, 1, "U"]]}, {"name": "SUB R6, R3, R4", "segs": [[36, 4, "F"], [40, 1, "D"], [41, 1, "R"], [42, 1, "W"], [43, 1, "E"], [44, 1, "U"]]}, {"name": "SUB R7, R3, R5", "segs": [[45, 3, "F"]]}], "end": 48}, "pipeline": {"clocks": 9416, "busy": 9.5, "from": 691, "rows": [{"name": "MUL R3, R2, R1", "segs": [[0, 1, "D"], [1, 1, "R"], [2, 1, "W"], [3, 1, "E"], [4, 1, "U"]]}, {"name": "SUB R3, R0, R3", "segs": [[2, 2, "F"], [5, 1, "D"], [6, 1, "R"], [7, 1, "W"], [8, 1, "E"], [9, 1, "U"]]}, {"name": "CONST R4, 7", "segs": [[7, 2, "F"], [10, 1, "D"], [11, 1, "R"], [12, 1, "W"], [13, 1, "e"], [14, 1, "U"]]}, {"name": "CONST R5, 8", "segs": [[12, 2, "F"], [15, 1, "D"], [16, 1, "R"], [17, 1, "W"], [18, 1, "e"], [19, 1, "U"]]}, {"name": "SUB R6, R3, R4", "segs": [[17, 2, "F"], [20, 1, "D"], [21, 1, "R"], [22, 1, "W"], [23, 1, "E"], [24, 1, "U"]]}, {"name": "SUB R7, R3, R5", "segs": [[22, 2, "F"], [25, 1, "D"], [26, 1, "R"], [27, 1, "W"], [28, 1, "E"], [29, 1, "U"]]}, {"name": "MUL R6, R6, R7", "segs": [[27, 2, "F"], [30, 1, "D"], [31, 1, "R"], [32, 1, "W"], [33, 1, "E"], [34, 1, "U"]]}, {"name": "SUB R8, R2, R4", "segs": [[32, 2, "F"], [35, 1, "D"], [36, 1, "R"], [37, 1, "W"], [38, 1, "E"], [39, 1, "U"]]}, {"name": "SUB R9, R2, R5", "segs": [[37, 2, "F"], [40, 1, "D"], [41, 1, "R"], [42, 1, "W"], [43, 1, "E"], [44, 1, "U"]]}, {"name": "MUL R8, R8, R9", "segs": [[42, 2, "F"], [45, 1, "D"], [46, 1, "R"], [47, 1, "W"]]}, {"name": "ADD R6, R6, R8", "segs": [[47, 1, "F"]]}], "end": 48}, "warps": {"clocks": 4907, "busy": 18.3, "from": 1000, "rows": [{"name": "warp 0", "segs": [[0, 1, "W"], [1, 1, "E"], [2, 1, "U"], [3, 1, "D"], [4, 1, "R"], [5, 1, "W"], [6, 1, "e"], [7, 1, "U"], [8, 1, "D"], [9, 1, "R"], [10, 1, "W"], [11, 1, "e"], [12, 1, "U"], [13, 1, "D"], [14, 1, "R"], [15, 1, "W"], [16, 1, "E"], [17, 1, "U"], [18, 1, "F"], [19, 1, "D"], [20, 1, "R"], [21, 1, "W"], [22, 1, "E"], [23, 1, "U"], [24, 1, "D"], [25, 1, "R"], [26, 1, "W"], [27, 1, "E"], [28, 1, "U"], [29, 1, "D"], [30, 1, "R"], [31, 1, "W"], [32, 1, "E"], [33, 1, "U"], [34, 1, "D"], [35, 1, "R"], [36, 1, "W"], [37, 1, "E"], [38, 1, "U"], [39, 1, "D"], [40, 1, "R"], [41, 1, "W"], [42, 1, "E"], [43, 1, "U"], [44, 1, "D"], [45, 1, "R"], [46, 1, "W"], [47, 1, "E"], [48, 1, "U"], [49, 1, "D"], [50, 1, "R"], [51, 1, "W"], [52, 1, "e"], [53, 1, "U"], [54, 1, "D"], [55, 1, "R"], [56, 1, "W"], [57, 1, "e"], [58, 1, "U"], [59, 1, "D"]]}, {"name": "warp 1", "segs": [[0, 4, "W"], [4, 1, "e"], [5, 1, "U"], [6, 1, "D"], [7, 1, "R"], [8, 1, "W"], [9, 1, "e"], [10, 1, "U"], [14, 4, "F"], [18, 1, "D"], [19, 1, "R"], [20, 1, "W"], [21, 1, "E"], [22, 1, "U"], [23, 1, "D"], [24, 1, "R"], [25, 1, "W"], [26, 1, "E"], [27, 1, "U"], [28, 1, "D"], [29, 1, "R"], [30, 1, "W"], [31, 1, "e"], [32, 1, "U"], [33, 1, "D"], [34, 1, "R"], [35, 1, "W"], [36, 1, "E"], [37, 1, "U"], [38, 1, "D"], [39, 1, "R"], [40, 1, "W"], [41, 1, "E"], [42, 1, "U"], [43, 1, "D"], [44, 1, "R"], [45, 1, "W"], [46, 1, "E"], [47, 1, "U"], [48, 1, "D"], [49, 1, "R"], [50, 1, "W"], [51, 1, "e"], [52, 1, "U"], [53, 1, "D"], [54, 1, "R"], [55, 1, "W"], [56, 1, "e"], [57, 1, "U"], [58, 1, "D"], [59, 1, "R"]]}, {"name": "ALUs compute", "segs": [[1, 1, "E"], [16, 1, "E"], [21, 2, "E"], [26, 2, "E"], [32, 1, "E"], [36, 2, "E"], [41, 2, "E"], [46, 2, "E"]]}], "end": 60}};  // steps-data.json, inlined so the page also works opened as a file
+const KERNEL = ` 0  MUL   R0, %blockIdx, %blockDim
+ 1  ADD   R0, R0, %threadIdx      ; R0 = pixel number
+ 2  CONST R1, 16
+ 3  DIV   R2, R0, R1              ; R2 = row (y)
+ 4  MUL   R3, R2, R1
+ 5  SUB   R3, R0, R3              ; R3 = column (x)
+ 6  CONST R4, 7
+ 7  CONST R5, 8
+ 8  SUB   R6, R3, R4
+ 9  SUB   R7, R3, R5
+10  MUL   R6, R6, R7              ; (x-7)(x-8)
+11  SUB   R8, R2, R4
+12  SUB   R9, R2, R5
+13  MUL   R8, R8, R9              ; (y-7)(y-8)
+14  ADD   R6, R6, R8              ; d
+15  CONST R10, 43
+16  CONST R11, 0
+17  CMP   R6, R10
+18  BRzp  DONE                    ; d >= 43: outside the ball, store 0
+19  CONST R11, 250
+20  CONST R12, 5
+21  MUL   R6, R6, R12
+22  SUB   R11, R11, R6            ; 250 - 5d
+23  STR   R0, R11                 ; DONE: store the pixel
+24  RET`;
+// Every number: rtl/breakdown.json, rtl/breakdown-threshold.json and traces.json; arithmetic in gpu-card-drafts.md.
+const THRESH = ` 0  MUL   R0, %blockIdx, %blockDim
+ 1  ADD   R0, R0, %threadIdx      ; R0 = pixel number
+ 2  LDR   R1, R0                  ; R1 = the ball's pixel
+ 3  CONST R2, 128
+ 4  CONST R3, 0                   ; black, unless the pixel is bright
+ 5  CMP   R1, R2
+ 6  BRn   DARK                    ; darker than 128: keep black
+ 7  CONST R3, 255                 ; otherwise white
+ 8  STR   R0, R3                  ; DARK: write the answer over the pixel
+ 9  RET`;
+const SCREENS = [
+  { key: "line", tab: "the line", title: "One line for every design", idea: "On your breadboard computer, every instruction took the same steps one after another, so a program took instructions × steps each. A GPU core is the same machine with two changes. Memory is slow: fetching an instruction from program memory takes 15 cycles, and a store waits about 15 on data memory. And one instruction runs on a block of four threads at once, so the ball's 256 pixels need 64 blocks, not 256 runs.", plain: "The line: cycles ≈ (instructions × cycles each + data-memory waits) ÷ groups of threads taking turns. Every step below changes one number in it. Predict with the line, run the simulation, then explain what the line left out.", src: "Measured: rtl/breakdown.json, tiny-gpu's design: fetching 22,320 cycles (1,488 fetches × 15), waiting on data memory 960, ALUs 904 [5]. Background: an instruction's steps, [3] L13; one instruction for many threads, [1] pp. 4–5.", line: "tiny-gpu: 1,488 × 20 + 960 = 30,720 predicted, 30,849 measured.", qs: [["tiny-gpu fetches each instruction in 15 cycles, then takes 5 more steps: decode, request data, wait, execute, write back. How many cycles each?", "15 + 5 = 20 cycles per instruction."], ["tiny-gpu issues 1,488 instructions for the ball (64 blocks, 21 to 25 each), and each block's one store waits 15 cycles on data memory. Predict the total.", "1,488 × 20 + 64 × 15 = 29,760 + 960 = 30,720 cycles. Measured: 30,849, 0.4% more."], ["The ALUs compute for one cycle per arithmetic instruction: 15 of a block's 25 inside the ball. Roughly what share of the cycles do they work?", "At most 64 × 15 = 960 of 30,849 cycles, about 3%. Measured 904 (2.9%): blocks outside the ball run 13. The other 97% is what every step below attacks."]] },
+  { key: "kernel", tab: "the kernel", code: "ball", src: "The kernel: course/tests/kernels/ball.asm in beyond-tinygpu [5].", title: "The kernel", idea: "One thread per pixel of a 16 × 16 image; four threads make a block and run together on the four ALUs. Read it once, then answer from it.", plain: "Count by hand, predict, then check. Every screen works this way.", qs: [["In one sentence: what does this kernel compute for each pixel?", "A shaded ball. d is (close to) the squared distance from the centre of the image; inside the ball (d < 43) the pixel is 250 − 5d, brighter near the centre; outside it is 0."], ["Line 10 computes (x−7)(x−8), not (x−7.5)². Why write it that way on this GPU?", "The GPU only has integers. (x−7.5)² = (x−7)(x−8) + 0.25, so the integer form gives the same ordering of distances with no fractions."], ["Which instructions use the ALU? Count them for a pixel inside the ball and for one outside.", "Arithmetic and the compare: MUL, ADD, DIV, SUB, CMP. Inside: 15 (lines 0, 1, 3, 4, 5, 8–14, 17, 21, 22). Outside, lines 19–22 are skipped: 13. CONST, BRzp, STR and RET do not compute on the ALU."], ["Block 10 is pixels 40–43: row 2, columns 8–11. Inside or outside the ball? Predict how many cycles block 10's ALUs compute in.", "d = 30, 32, 36, 42: all under 43, all inside. The four threads compute together, one cycle per ALU instruction: 15 cycles. The trace of block 10 measures exactly 15."]] },
+  { key: "diverge", tab: "1. wrong pixels", ask: "46 pixels come out wrong", busy: "tiny-gpu draws the ball in 30,849 cycles, but 46 of the 256 pixels are wrong. The kernel branches at BRzp: each thread is inside the ball or outside. tiny-gpu keeps one program counter (PC) per block of four threads.", fix: ["What would you change so every pixel comes out right? Will it cost cycles or save them?", "Give each thread its own PC. When threads disagree at a branch, the core runs the lowest PC and masks off the threads that are elsewhere; they rejoin where the paths meet. It costs cycles: a split block now runs both paths, one after the other."], src: "Measured: course/guide/end/traces.json and rtl/breakdown.json (fetching 23,040 cycles = 1,536 fetches × 15) [5]; the starting design is tiny-gpu [4]. Background: a group of threads runs every path its threads take, [1] p. 5 and [2] p. 6.", slide: "chain-1.jpg", run: "make -C course sim SRC=solutions TASK=divergence TESTS=divergence_3", build: [["divergence-1", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/divergence-1.md"], ["divergence-2", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/divergence-2.md"], ["divergence-3", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/divergence-3.md"]], title: "Right before fast", idea: "At BRzp each thread decides for itself: inside the ball or not. With one PC per block, all four threads follow lane 0. With a PC per thread, the core runs the lowest PC and masks off the threads that are elsewhere.", plain: "Like a tour group that has to split at a fork: one half waits while the other walks its path, then they meet again.", line: "a PC per thread: 1,536 × 20 + 960 = 31,680 predicted, 31,809 measured; every pixel right.", qs: [["Which blocks can come out wrong on tiny-gpu? Predict roughly how many of the 64.", "Only blocks that straddle the ball's edge, where some threads are inside (d < 43) and some outside: the threads that disagree with lane 0 take lane 0's path. Measured: 24 blocks, 46 wrong pixels."], ["In 12 of the split blocks lane 0 is outside, so with a PC per thread they also run the inside path's 4 instructions (lines 19–22). Which number in the line changes? Predict the total.", "Instructions: 1,488 + 12 × 4 = 1,536. 1,536 × 20 + 960 = 31,680. The line says 960 cycles more (48 × 20); measured 30,849 → 31,809, exactly 960 more."], ["Why fix this before any speed-up?", "The objective is every pixel right. A speed-up on the wrong image isn't one; from here on, every design draws the correct ball."]] },
+  { key: "cache", tab: "2. fetch is slow", before: "start", after: "cache", watch0: "Each cell is one cycle of block 10. Press ▶ and count the blue cells.", trace: ["In these 48 cycles, how many is the fetcher getting an instruction (blue), and how many do the ALUs compute (amber)? Which box is busiest?", "Fetching 38 of 48 (79%), the ALUs 2. Over the whole ball it's 23,040 of 31,809 cycles (72%): the fetcher, waiting on program memory."], ask: "Read the trace: where do the cycles go?", busy: "Every pixel is right now: 31,809 cycles for the ball. Below are 48 cycles of block 10 on this design, one row per kind of work.", fix: ["Which box is busiest? What would you change, and what hardware would you add?", "The fetcher, waiting on program memory. The same 25 instructions are fetched 64 times, so keep them on the chip after the first fetch: an instruction cache. A fetch then takes 4 cycles instead of 15."], src: "Measured: traces.json and rtl/breakdown.json [5]. Background: caches and locality, [3] L14; the instruction cache in each Tesla multiprocessor, [2] p. 5.", slide: "chain-2.jpg", run: "make -C course sim SRC=solutions TASK=cache TESTS=cache_3", build: [["cache-1", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/cache-1.md"], ["cache-2", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/cache-2.md"], ["cache-3", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/cache-3.md"]], title: "Keep the instructions close", idea: "An instruction cache keeps the program on the chip after the first fetch, so getting an instruction takes 4 cycles instead of 15.", plain: "Like keeping a copy of the recipe cards on the counter.", watch: "Now with the cache: the blue blocks are much shorter.", line: "instruction cache: 1,536 × 9 + 960 = 14,784 predicted, 15,238 measured.", qs: [["A fetch now takes 4 cycles instead of 15. Which number in the line changes? Predict the total.", "Cycles each: 20 → 4 + 5 = 9. 1,536 × 9 + 960 = 14,784. Measured: 15,238."], ["The line is 454 cycles under. What did it leave out?", "Mostly the empty cache: fetching measures 6,469 cycles, 325 more than 1,536 × 4, because the first block's 25 instructions still come from program memory (25 × 11 extra cycles = 275)."]] },
+  { key: "pipeline", tab: "3. fetch still waits", before: "cache", after: "pipeline", watch0: "Each cell is one cycle. Count the cycles the blue row is empty.", trace: ["In these 48 cycles, how many is the fetcher working, and how often does a new instruction start?", "Working 23 of 48, idle 25. A new instruction starts every 9 cycles (at 4, 13, 22, 31, 40): a 4-cycle fetch, then 5 steps in which the fetcher waits."], ask: "Read the trace: what is the fetcher doing?", busy: "With the cache, the ball takes 15,238 cycles. Below are 48 cycles of block 10 on this design.", fix: ["What would you change so the fetcher isn't idle for 5 of every 9 cycles?", "Start the next fetch while this instruction is still running: pipelining. The fetcher works one instruction ahead and guesses that the next instruction is the one after; at a branch it can guess wrong and must fetch again."], src: "Measured: traces.json and rtl/breakdown.json [5]. Background: pipelining, and refetching after a branch (a control hazard), [3] L15.", slide: "chain-3.jpg", run: "make -C course sim SRC=solutions TASK=pipeline TESTS=pipeline_3", build: [["pipeline-1", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/pipeline-1.md"], ["pipeline-2", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/pipeline-2.md"], ["pipeline-3", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/pipeline-3.md"]], title: "Get the next one early", idea: "Pipelining: while one instruction is read, computed and written back, the fetcher is already getting the next one.", plain: "Like a helper who picks up the next card while the cook works.", watch: "Now pipelined: blue and grey happen at the same time.", line: "pipelining: 1,536 × 5 + 960 = 8,640 predicted, 9,416 measured.", qs: [["The fetch now hides behind the 5 steps. Which number in the line changes? Predict the total.", "Cycles each: 9 → 5. 1,536 × 5 + 960 = 8,640. Measured: 9,416."], ["The line is 776 cycles under. What did it leave out?", "Fetches the overlap can't hide: fetching still measures 647 cycles. At BRzp and RET the fetcher's guess (the next instruction) is wrong, so it fetches again while nothing else runs."]] },
+  { key: "warps", tab: "4. ALUs idle", before: "pipeline", after: "warps", watch0: "Count the amber cells: the cycles the ALUs compute.", trace: ["In these 48 cycles, how many do the ALUs compute? What fills the rest?", "7 of 48; 9.5% over the whole ball. The rest is mostly the fixed steps every instruction pays (decode, request, wait, write back): 6,881 of 9,416 cycles, 73%."], ask: "Read the trace: what are the ALUs doing?", busy: "Pipelined, the ball takes 9,416 cycles. Below are 48 cycles of block 10 on this design.", fix: ["What would you change so the ALUs have something to run while the threads wait? What does it cost?", "Keep a second group of threads (a warp) on the core, with its own registers, PCs and decoder, and let the two take turns on the same four ALUs: while one waits, the other computes. The cost is a second set of thread state, not more ALUs."], src: "Measured: traces.json and rtl/breakdown.json [5]. Background: hardware multithreading to hide stalls, [1] pp. 5–6; warps taking turns, [2] pp. 6–7.", slide: "chain-4.jpg", run: "make -C course sim SRC=solutions TASK=warps TESTS=warps_3", build: [["warps-1", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/warps-1.md"], ["warps-2", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/warps-2.md"], ["warps-3", "https://github.com/Feranno/beyond-tinygpu/blob/main/course/guide/warps-3.md"]], title: "Two groups take turns", idea: "Two warps, each a group of four threads, share the ALUs. While one is reading or writing, the other computes.", plain: "Like cooking for two tables, so the stove is never empty.", watch: "Now two warps: amber comes from both colours, close together.", line: "two warps: (1,536 × 5 + 960) ÷ 2 = 4,320 predicted, 4,907 measured; ALUs busy 18.3%.", qs: [["Two warps take turns. Which number in the line changes? Predict the total.", "Groups taking turns: 1 → 2. (1,536 × 5 + 960) ÷ 2 = 4,320. Measured: 4,907."], ["The line is 587 cycles under. Why can't two warps halve everything?", "They only overlap when they want different things. When both want the decoder, or both wait on data memory, one waits: data-memory waits measure 865 cycles, not 960 ÷ 2 = 480."]] },
+  { key: "mad", tab: "5. design: multiply-add", nb: true, ask: "The fixed steps are 51% of the cycles", busy: "After two warps, the fixed steps every instruction pays (decode, register reads, write-back) are the biggest part: 2,509 of 4,907 cycles (51%). They are paid per instruction. Lines 13–14 and 20–22 of the kernel multiply, then add or subtract the product.", fix: ["What would you change to run fewer instructions for the same pixel?", "Add a multiply-add instruction (MAD rd, rs, rt: rd = rd + rs × rt) that does both in one. Not built: this screen is design, with no measurement to check against."], src: "Worked out on course/tests/kernels/ball.asm [5]; not built. Background: a multiply-add unit in each streaming processor, [2] p. 5; Amdahl's law, [3] L21.", slide: "chain-5.jpg", title: "Two instructions in one", idea: "A multiply-add instruction does a multiply and an add in one. Not built: these answers are arithmetic on the ball's code and the line.", plain: "Like a till that multiplies and adds to the total in one press.", line: "multiply-add, not built: 1,424 instructions, about 4,570 (estimate).", qs: [["Find the places in the ball where a multiply is followed by adding (or subtracting) its result. How many instructions could MAD save?", "Two. Lines 13–14 (MUL R8, R8, R9; ADD R6, R6, R8) become MAD R6, R8, R9. Lines 20–22 (CONST R12, 5; MUL; SUB R11, R11, R6) become CONST R12, 251 and MAD R11, R6, R12, because 251 is −5 in 8 bits. A pixel inside the ball: 25 → 23. Over the ball: 1,536 → 1,424 instructions."], ["The fixed steps are 2,509 of 4,907 cycles. If you halved them, how much faster could the ball get? If you removed them entirely?", "Halved: 4,907 − 1,254 = 3,653 cycles, 1.34×. Removed: 4,907 − 2,509 = 2,398, 2.05× at most. This is Amdahl's law: the part a fix doesn't touch sets the limit."], ["Change one number: 1,536 → 1,424 instructions. Predict with the line, then add the 14% the two-warp design ran over its line (4,907 against 4,320).", "(1,424 × 5 + 960) ÷ 2 = 4,040; × 1.14 ≈ 4,590. The slide's part-by-part estimate is 4,568. Either is a guess until it's built."], ["What does the hardware need for MAD that it doesn't have now?", "A third register read: today each thread's registers give the ALU two values and take one back. MAD also reads rd, so the register file needs a third read port, and the ALU an adder after its multiplier."]] },
+  { key: "batch", tab: "6. design: wider blocks", nb: true, ask: "Each instruction serves 4 pixels", busy: "With multiply-add (an estimate), the fixed steps are still the biggest part, and like the fetch they are paid once per instruction. Each instruction runs on one block: 4 threads, 4 pixels.", fix: ["Without making any step faster, how would you pay the per-instruction cost for more pixels at once?", "Run each instruction on more threads at once: blocks of 8 threads on 8 ALUs, sharing one instruction stream. Not built."], src: "Worked out, not built: instructions counted on ball.asm; the slide scales the measured two-warp parts (rtl/breakdown.json) [5]. Background: one instruction stream for many ALUs, [1] pp. 4–5.", slide: "chain-6.jpg", title: "One instruction, more pixels", idea: "A GPU already shares one instruction across a block's threads. Make the block 8 threads wide and each instruction serves 8 pixels instead of 4.", plain: "Like reading the recipe out once to a row of eight cooks instead of four.", line: "blocks of 8, not built: 724 instructions, about 2,600–2,750 (estimate).", qs: [["With blocks of 8, the ball has 32 blocks instead of 64. Predict the instructions: exactly half of 1,424?", "724, a little more than half (712). A block straddling the ball's edge runs both paths, and an 8-wide block straddles it more often."], ["Change one number: 1,424 → 724. Predict with the line and the 14% over.", "(724 × 5 + 960) ÷ 2 = 2,290; × 1.14 ≈ 2,600. The slide's estimate, 2,745, keeps the data-memory waits at the two-warp design's 865: the ball still stores 256 pixels."], ["What does it cost in hardware?", "Every extra thread needs its own ALU, registers and load-store unit, so that hardware doubles. And a block now stores 8 pixels at once, which the data path has to keep up with (the next screen)."]] },
+  { key: "coalesce", tab: "7. design: one data channel", nb: true, ask: "The data channel is busy 2,805 cycles", busy: "Steps 1–7 ran on the course bench, which has 4 data channels. The chip as taped out has one: the two-warp design takes 6,152 cycles on it. A block's four stores go to four neighbouring bytes.", fix: ["What would you change so a block's four stores don't take turns?", "Notice that the four addresses are neighbours (a, a+1, a+2, a+3) and send them as one 32-bit request: a memory coalescer. Not built."], src: "Measured: the one-channel run of the two-warp design, and the 4-channel bench (4,907 cycles) [5]. The coalescer is worked out, not built. Background: coalescing a warp's accesses, [2] p. 8; why memory wants large requests, [1] p. 7.", slide: "chain-7.jpg", title: "Four neighbours, one trip", idea: "Neighbouring threads often touch neighbouring bytes. A memory coalescer notices and sends one wide request instead of four narrow ones.", plain: "Like one trip to the shop for four things on the same shelf, instead of four trips.", line: "coalescing, not built: on the one-channel chip, about 3,990 → 2,745 (estimate).", qs: [["With one data channel, a request holds it for 11 cycles. The ball stores one byte per thread, 255 threads. How many cycles is data memory busy?", "255 × 11 = 2,805. Measured on the two-warp design with one channel: exactly 2,805; the whole ball takes 6,152 cycles."], ["A coalescer merges a block's four stores into one request. How many busy cycles now?", "64 blocks (the last has 3 threads) × 11 = 704. Not built; the closest measured stand-in is the bench's four channels, which also serve a block's four stores at once."], ["Data memory's busy cycles fall 4×. Predict how much faster the whole ball gets.", "Measured with the stand-in: 6,152 → 4,907 cycles, 1.25×. Stores are one instruction in 25, and while one warp waits the other computes; the other parts are unchanged."]] },
+  { key: "test", tab: "final test", code: "threshold", title: "Final test: a kernel you haven't seen", idea: "Threshold makes the ball black and white: each thread loads its pixel of the ball's image and stores 255 if it is 128 or brighter, otherwise 0. You haven't seen its numbers. Use the line, then choose the order of fixes yourself.", plain: "This is the end state: given a new kernel, find where its cycles go and what to build next, before anyone measures it.", src: "Measured: course/tests/kernels/threshold.asm on the worked solutions, the same bench as the ball (memory answers in 10 cycles), data = the ball's image; per-cycle traces by tools/floorplan/trace_bench.py with TB_KERNEL=threshold, parts by breakdown.py → rtl/breakdown-threshold.json [5].", line: "threshold: after two warps, data memory is 61% of the cycles, so coalescing comes next, not multiply-add.", qs: [["How many instructions does a thread run for a bright pixel, and for a dark one?", "Bright: 10. Dark: 9, because BRn skips CONST R3, 255. tiny-gpu issues 598 instructions over the 64 blocks."], ["Each block now has two memory instructions (LDR and STR), each waiting about 15 cycles. Predict tiny-gpu's total with the line.", "598 × 20 + 64 × 2 × 15 = 11,960 + 1,920 = 13,880. Measured: 13,945."], ["Apply the four built fixes in order: a PC per thread (604 instructions), the cache, pipelining, two warps. Predict each total.", "Line: 14,000, 7,356, 4,940, 2,470. Measured: 14,065, 7,551, 5,544, 2,837. The gap grows at the end for the same reason as the ball's: memory waits don't halve."], ["After two warps, which part is biggest? What would you build next, and would multiply-add help?", "Waiting on data memory: 1,730 of 2,837 cycles (61%), against fixed steps 593, fetching 322, ALUs 192. On the ball the fixed steps came first; here a block's four loads and four stores go to neighbouring bytes, so coalescing comes next. Multiply-add would merge lines 1–2 only: one instruction of about nine, in a part that is now 21%."]] },
+];
+
+const WIN = 48;
+// per cycle: what each warp does. F fetch, E ALUs computing, e execute with nothing to compute, D R W U reading and writing
+function timeline(d) {
+  const rows = d.rows.filter((r) => r.name !== "ALUs compute");
+  const multi = rows[0].name.startsWith("warp");
+  return Array.from({ length: WIN }, (_, t) => {
+    const acts = [];
+    rows.forEach((r, k) => r.segs.forEach(([s, l, x]) => { if (t >= s && t < s + l) acts.push({ x, warp: multi ? k : 0, row: r.name }); }));
+    return acts;
+  });
+}
+const tracks = { f: document.querySelector("#tf"), rw: document.querySelector("#trw"), alu: document.querySelector("#talu") };
+for (const t of Object.values(tracks)) for (let i = 0; i < WIN; i++) t.append(document.createElement("span"));
+// warp 0 / warp 1 colours; with two warps on one row in the same cycle the cell splits, warp 0 on top
+const COL = [{ f: "#4a86e8", rw: "#9a9a9a", alu: "#e3a008" }, { f: "#9ec0f5", rw: "#d6d6d6", alu: "#e07b2e" }];
+const kind = (x) => (x === "F" ? "f" : x === "E" ? "alu" : "rw");
+const WORDS = { F: "getting its instruction", D: "decoding", R: "requesting data, if it loads or stores", W: "waiting on data memory", E: "computing on the ALUs", e: "executing, nothing for the ALUs", U: "writing the result back" };
+// ---------- the hardware on each screen: same layout, the new part outlined in black ----------
+// Cells: yosys synth -flatten, generic gates (tools/gpu-overview.py), the same designs as the bars slide.
+const HW = {
+  start: { cells: 7935, note: "The starting point: tiny-gpu with a program counter per thread." },
+  cache: { cells: 10386, delta: "+2,451 cells for the instruction cache (32 lines of 16 bits, their tags and valid bits)." },
+  pipeline: { cells: 10298, delta: "−88 cells: the fetcher now also holds the next instruction, yet the design came out smaller." },
+  warps: { cells: 15568, delta: "+5,270 cells: a second warp's registers, program counters, decoder and fetcher, and the scheduler that picks a warp." },
+};
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, a = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+const hwSvg = document.querySelector("#hw");
+let hwBoxes = {};
+function hwBox(id, x, y, w, h, label, { added = false, sub, dim = false } = {}) {
+  const r = svgEl("rect", { x, y, width: w, height: h, rx: 5, fill: "#fff", stroke: added ? "#161616" : "#b8b8b8", "stroke-width": added ? 2.4 : 1.3 });
+  hwSvg.append(r);
+  hwSvg.append(svgEl("text", { x: x + w / 2, y: y + h / 2 + (sub ? -3 : 5), "text-anchor": "middle", "font-size": 13, fill: dim ? "#8a8a8a" : "#161616" }, label));
+  if (sub) hwSvg.append(svgEl("text", { x: x + w / 2, y: y + h / 2 + 13, "text-anchor": "middle", "font-size": 10.5, fill: "#6b6b6b" }, sub));
+  hwBoxes[id] = r;
+}
+const wire = (x1, y1, x2, y2, a = {}) => hwSvg.append(svgEl("line", { x1, y1, x2, y2, stroke: "#9a9a9a", "stroke-width": 1.5, "marker-end": "url(#hwah)", ...a }));
+function drawHW(key) {
+  hwSvg.replaceChildren(); hwBoxes = {};
+  const defs = svgEl("defs"), m = svgEl("marker", { id: "hwah", viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: "auto" });
+  m.append(svgEl("path", { d: "M0,0 L8,4 L0,8 z", fill: "#9a9a9a" })); defs.append(m); hwSvg.append(defs);
+  const cache = key !== "start", ahead = key === "pipeline" || key === "warps", two = key === "warps";
+  // off chip
+  hwBox("pm", 0, 62, 118, 64, "Program memory", { sub: "off the chip" });
+  // the chip
+  hwSvg.append(svgEl("rect", { x: 180, y: 6, width: 616, height: 188, rx: 10, fill: "none", stroke: "#d6b656", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+  hwSvg.append(svgEl("text", { x: 192, y: 24, "font-size": 12, fill: "#a8862a" }, "the chip"));
+  wire(118, 94, cache ? 196 : 304, 94);
+  hwSvg.append(svgEl("text", { x: 124, y: 84, "font-size": 10, fill: "#6b6b6b" }, cache ? "once" : "15 cycles"));
+  if (cache) { hwBox("cache", 198, 62, 92, 64, "Inst. cache", { added: key === "cache", sub: "4 cycles" }); wire(290, 94, 304, 94); }
+  // fetcher, decoder, registers: one per warp
+  const lanes = two ? [0, 1] : [0], h = two ? 30 : 64, y0 = (k) => (two ? 62 + k * 34 : 62);
+  for (const k of lanes) {
+    const tag = two ? ` w${k}` : "";
+    hwBox(`f${k}`, 306, y0(k), 104, h, `Fetcher${tag}`, { added: key === "pipeline" || (two && k === 1), sub: two ? undefined : ahead ? "+ the next one" : undefined });
+    hwBox(`d${k}`, 438, y0(k), 104, h, `Decoder${tag}`, { added: two && k === 1, sub: two ? undefined : "+ PCs" });
+    wire(410, y0(k) + h / 2, 436, y0(k) + h / 2);
+  }
+  const ry = two ? 140 : 140;
+  for (const k of lanes) hwBox(`r${k}`, 438, two ? 136 + k * 26 : ry, 104, two ? 23 : 40, two ? `Regs w${k}` : "Registers", { added: two && k === 1 });
+  if (two) { hwBox("sched", 570, 62, 92, 64, "Scheduler", { added: true, sub: "picks a warp" }); wire(542, 94, 568, 94); wire(662, 94, 684, 94); wire(542, 160, 600, 160); wire(600, 160, 600, 128); }
+  else { wire(542, 94, 684, 94); wire(542, 160, 700, 160); wire(700, 160, 700, 128); }
+  hwBox("alu", 686, 62, 100, 64, "ALUs ×4", { sub: "the actual work" });
+  const c = HW[key];
+  document.querySelector("#cost").innerHTML = `Hardware: <b>${c.cells.toLocaleString("en-US")} logic cells</b>. ${c.delta ?? c.note}${c.delta ? " Black outline: new on this screen." : ""}`;
+}
+// light the boxes for this cycle, in the rows' colours
+function lightHW(acts) {
+  for (const r of Object.values(hwBoxes)) r.setAttribute("fill", "#fff");
+  const key = dkey, lit = (id, col) => hwBoxes[id]?.setAttribute("fill", col);
+  for (const a of acts) {
+    const w = key === "warps" ? a.warp : 0, col = COL[w];
+    if (a.x === "F") { lit(`f${w}`, col.f); lit(key === "start" ? "pm" : "cache", col.f); }
+    else if (a.x === "D") lit(`d${w}`, col.rw);
+    else if (a.x === "R" || a.x === "W" || a.x === "U") lit(`r${w}`, col.rw);
+    else if (a.x === "E") { lit("alu", col.alu); lit("sched", col.alu); }
+  }
+}
+let screen = 0, line = [], n = 0, dkey = null, view = "before";
+const tabs = document.querySelector(".tabs");
+SCREENS.forEach((s, k) => { const b = document.createElement("button"); b.type = "button"; b.textContent = s.tab; b.onclick = () => show(k); tabs.append(b); });
+const plan = document.querySelector("#plan");
+function drawPlan() {
+  plan.replaceChildren();
+  SCREENS.forEach((s, k) => { if (!s.line) return; const li = document.createElement("li"); li.dataset.k = k;
+    const hide = (s.fix && !fixed(k)) || (s.key === "test" && !allGuessed(k)); li.className = (s.nb ? "nb " : "") + (hide ? "hide" : "") + (k === screen ? " on" : "");
+    const b = document.createElement("button"); b.type = "button"; b.textContent = s.tab; b.onclick = () => show(k);
+    const t = document.createElement("span"); t.textContent = hide ? (s.fix ? "write your fix on this screen to see this line" : "answer this screen's questions to see this line") : s.line; li.append(b, t); plan.append(li); });
+}
+const check = document.querySelector("#check"), unlocked = new Set();
+// guesses persist in localStorage when the page may use it (not from a data: URL); otherwise for this visit only
+const mem = new Map();
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return mem.get(k) ?? null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch { mem.set(k, v); } } };
+const saved = (k, j) => store.get(`steps.${SCREENS[k].key}.${j}`) ?? "";
+const fixed = (k) => store.get(`steps.${SCREENS[k].key}.fixshown`) === "1";
+const allGuessed = (k) => SCREENS[k].qs.every((_, j) => saved(k, j).trim());
+const slidebox = document.querySelector("#slidebox");
+const setLock = () => { const l = !allGuessed(screen) && !unlocked.has(screen);
+  check.classList.toggle("locked", view === "after" && l); slidebox.classList.toggle("locked", l); };
+document.querySelector("#slideunlock").onclick = () => { unlocked.add(screen); setLock(); };
+document.querySelector("#unlock").onclick = () => { unlocked.add(screen); setLock(); };
+function qlist(k, el, items, prefix) {
+  el.replaceChildren();
+  items.forEach(([q, a], j) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<p></p><textarea placeholder="your guess: a number or a sentence"></textarea><div class="row"><button type="button">check</button></div><div class="ans" hidden></div>`;
+    li.querySelector("p").textContent = q; li.querySelector(".ans").textContent = a;
+    const ta = li.querySelector("textarea"), btn = li.querySelector("button"), ans = li.querySelector(".ans");
+    const key = `steps.${SCREENS[k].key}.${prefix}${j}`;
+    ta.value = store.get(key) ?? ""; btn.disabled = !ta.value.trim();
+    ta.oninput = () => { store.set(key, ta.value); btn.disabled = !ta.value.trim(); setLock(); };
+    btn.onclick = () => { ans.hidden = !ans.hidden; btn.textContent = ans.hidden ? "check" : "hide the answer"; };
+    el.append(li);
+  });
+}
+function show(k, v = "before") {
+  screen = k; view = v; const s = SCREENS[k];
+  [...tabs.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
+  const open = !s.fix || fixed(k);
+  document.getElementById("title").textContent = open || !s.ask ? s.title : s.ask;
+  document.getElementById("idea").textContent = s.fix && !open ? s.busy : (s.fix ? s.busy + " " : "") + s.idea;
+  document.getElementById("plain").textContent = open ? s.plain : "";
+  document.getElementById("src").textContent = s.src ? "Sources: " + s.src : "";
+  const fb = document.querySelector("#fixbox"); fb.hidden = !s.fix;
+  if (s.fix) {
+    const ta = document.querySelector("#fixta"), btn = document.querySelector("#fixbtn"), ans = document.querySelector("#fixans");
+    document.querySelector("#fixq").textContent = s.fix[0]; ans.textContent = s.fix[1];
+    ta.value = store.get(`steps.${s.key}.fix`) ?? ""; btn.disabled = !ta.value.trim(); ans.hidden = !fixed(k); btn.textContent = fixed(k) ? "hide the answer" : "check";
+    ta.oninput = () => { store.set(`steps.${s.key}.fix`, ta.value); btn.disabled = !ta.value.trim(); };
+    btn.onclick = () => { if (!fixed(k)) { store.set(`steps.${s.key}.fixshown`, "1"); show(k); return; } ans.hidden = !ans.hidden; btn.textContent = ans.hidden ? "check" : "hide the answer"; };
+  }
+  document.querySelector("#predict").hidden = !open || !s.qs.length;
+  slidebox.hidden = !open || !s.slide;
+  if (s.slide) { const im = document.querySelector("#slideimg"); im.src = s.slide; im.alt = s.title; }
+  setLock();
+  drawPlan();
+  const code = document.querySelector("#code"); code.hidden = !s.code; code.textContent = s.code === "threshold" ? THRESH : KERNEL;
+  qlist(k, document.querySelector("#qs"), s.qs, "");
+  const tb = document.querySelector("#tracebox"); tb.hidden = !s.trace; if (s.trace) qlist(k, document.querySelector("#tq"), [s.trace], "t");
+  document.querySelector("#predh").firstChild.textContent = s.after ? "Change one number in the line " : "Predict first ";
+  const rb = document.querySelector("#runbox"); rb.hidden = !open || !s.run;
+  if (s.run) { document.querySelector("#runcmd").textContent = s.run;
+    const bp = document.querySelector("#buildp"); bp.replaceChildren("Then build it yourself, in the course: ");
+    s.build.forEach(([t, h], j) => { const a = document.createElement("a"); a.href = h; a.textContent = t; bp.append(j ? ", " : "", a); });
+    bp.append(". Drop SRC=solutions to measure your own file."); }
+  if (!open) view = "before";
+  dkey = s.after ? (view === "after" ? s.after : s.before) : null;
+  const wh = document.querySelector("#which"); wh.hidden = !s.after || !open;
+  wh.querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.onclick = () => show(screen, b.dataset.view); });
+  check.hidden = !dkey; pause();
+  document.querySelector('[data-act="screen"]').textContent = k < SCREENS.length - 1 ? "next screen →" : "start over →";
+  if (!dkey) return;
+  setLock();
+  const d = D[dkey];
+  line = timeline(d); n = 0;
+  document.getElementById("watch").textContent = view === "after" ? s.watch : s.watch0;
+  document.querySelector("#whole").textContent = `The whole ball on this design: ${d.clocks.toLocaleString("en-US")} cycles, ALUs busy ${d.busy}% of them.`;
+  const two = dkey === "warps";
+  document.querySelector("#key").innerHTML = two
+    ? `<span><i style="background:#4a86e8"></i><i style="background:#9a9a9a"></i>warp 0</span><span><i style="background:#9ec0f5"></i><i style="background:#d6d6d6"></i>warp 1</span><span><i style="background:var(--alu)"></i>warp 0 on the ALUs</span><span><i style="background:var(--w1)"></i>warp 1 on the ALUs</span><span>split cell: both warps</span>`
+    : `<span><i style="background:var(--fetch)"></i>getting the instruction</span><span><i style="background:#9a9a9a"></i>reading and writing</span><span><i style="background:var(--alu)"></i>ALUs computing</span>`;
+  drawHW(dkey);
+  document.querySelector('[data-act="screen"]').textContent = k < SCREENS.length - 1 ? "next screen →" : "start over →";
+  draw();
+}
+function draw() {
+  for (const [name, t] of Object.entries(tracks)) [...t.children].forEach((c, i) => {
+    c.className = ""; c.style.background = "";
+    if (i >= n) return;
+    const hit = line[i].filter((a) => kind(a.x) === name);
+    if (!hit.length) return;
+    const ws = [...new Set(hit.map((a) => a.warp))];
+    if (ws.length === 2) c.style.background = `linear-gradient(to bottom, ${COL[0][name]} 50%, ${COL[1][name]} 50%)`;
+    else c.style.background = COL[ws[0]][name];
+    if (i === n - 1) c.classList.add("now");
+  });
+  const busy = line.slice(0, n).filter((a) => a.some((x) => x.x === "E")).length;
+  document.querySelector("#busy").textContent = busy;
+  document.querySelector("#ticks").textContent = n;
+  const now = n ? line[n - 1] : [];
+  lightHW(now);
+  const two = dkey === "warps";
+  document.querySelector("#doing").textContent = !n ? "press ▶ or ›" : now.map((a) => `${two ? `warp ${a.warp}: ` : `${a.row}: `}${WORDS[a.x]}`).join("    ·    ");
+  document.querySelector(".clk").textContent = `cycle ${n} of ${WIN}`;
+}
+
+// the clock: the 8-bit computer's controls. 1x = 8 cycles a second, down to 1/512x
+const BASE = 8, SPEEDS = Array.from({ length: 10 }, (_, k) => 2 ** -k);
+let speed = 2, acc = 0, last = 0, raf = 0;
+const speedEl = document.querySelector(".speed"), playBtn = document.querySelector('[data-act="play"]');
+const playing = () => raf !== 0;
+function frame(now) {
+  acc += Math.min(250, now - last) / 1000 * BASE * SPEEDS[speed]; last = now;
+  const steps = Math.floor(acc); acc -= steps;
+  if (steps) { n = Math.min(WIN, n + steps); draw(); }
+  if (n >= WIN) return pause();
+  raf = requestAnimationFrame(frame);
+}
+function start() { if (n >= WIN) n = 0; last = performance.now(); acc = 0; raf = requestAnimationFrame(frame); playBtn.textContent = "❚❚"; }
+function pause() { cancelAnimationFrame(raf); raf = 0; playBtn.textContent = "▶"; }
+const label = () => { const s = speed === 0 ? "1×" : `1/${2 ** speed}×`; speedEl.textContent = s; speedEl.setAttribute("aria-valuenow", speed); speedEl.setAttribute("aria-valuetext", s); };
+const setSpeed = (k) => { speed = Math.max(0, Math.min(SPEEDS.length - 1, k)); label(); };
+document.querySelector(".card").addEventListener("click", (e) => {
+  const act = e.target.closest("button")?.dataset.act; if (!act) return;
+  if (act === "play") playing() ? pause() : start();
+  if (act === "stop") { pause(); n = 0; draw(); }
+  if (act === "next") { pause(); n = Math.min(WIN, n + 1); draw(); }
+  if (act === "back") { pause(); n = Math.max(0, n - 1); draw(); }
+  if (act === "screen") show((screen + 1) % SCREENS.length);
+});
+speedEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); const x0 = e.clientX, k0 = speed; speedEl.setPointerCapture(e.pointerId); speedEl.classList.add("dragging");
+  const move = (m) => setSpeed(k0 - Math.round((m.clientX - x0) / 14));
+  const up = () => { speedEl.classList.remove("dragging"); speedEl.removeEventListener("pointermove", move); speedEl.removeEventListener("pointerup", up); };
+  speedEl.addEventListener("pointermove", move); speedEl.addEventListener("pointerup", up);
+});
+speedEl.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === "ArrowUp") { setSpeed(speed - 1); e.preventDefault(); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowDown") { setSpeed(speed + 1); e.preventDefault(); }
+});
+label();
+const q = new URLSearchParams(location.search);
+show(Number(q.get("screen") ?? 0));
+if (q.has("at")) { n = Number(q.get("at")); draw(); }
+window.steps = { show, go: (k) => { n = k; draw(); } };
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"gpu_one_core": [904, 22320, 960, 6665], "gpu_one_divergence": [928, 23040, 960, 6881], "gpu_one_cache": [928, 6469, 960, 6881], "gpu_one_pipeline": [928, 647, 960, 6881], "gpu_one_warps": [928, 605, 865, 2509], "order": ["ALUs working", "Fetching instructions", "Waiting on data memory", "Fixed steps"]}

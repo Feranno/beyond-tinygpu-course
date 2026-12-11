@@ -1,0 +1,109 @@
+/* Module 0: the GPU card from feranno.github.io. Site variables mapped onto M3's. */
+.zero.sitecard { --text: var(--ink); --muted: var(--ink-3); --soft: var(--ink-2); --line: var(--rule-2); --font-body: var(--sans, Inter, sans-serif); --font-prose: var(--sans, Inter, sans-serif);
+  max-width: 900px; padding: 8px 0 96px; font-size: 15px; line-height: 1.55; }
+.zero .n { font: 12px var(--mono); color: var(--ink-3); }
+.zero h1 { font: 400 40px/1.1 var(--display, serif); margin: 4px 0 4px; }
+.zero .sub { color: var(--ink-2); margin: 0 0 20px; }
+.zero h2 { font: 400 28px/1.15 var(--display, serif); margin: 0 0 12px; }
+.zero .slides, .zero .gallery, .zero .links { border-top: 1px solid var(--rule); padding-top: 20px; margin-top: 24px; }
+.zero .slidebar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.zero .slidebar button { width: 34px; height: 34px; border: 1px solid var(--rule-2); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; font-size: 14px; }
+.zero .slidebar button:hover, .zero .slidebar button:focus-visible { border-color: var(--ink); }
+.zero .stage { position: relative; }
+.zero .stage .media { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--rule); }
+.zero video.media { background: #000; }
+.zero .stage .fp-overlay { position: absolute; border-radius: 18px; pointer-events: none; }
+.zero .cap { color: var(--ink-2); margin: 12px 0; }
+.zero .slide-text { max-width: 68ch; color: var(--ink-2); }
+.zero .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.zero .gal figure { margin: 0; }
+.zero .gal img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--rule); }
+.zero .gal figcaption { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+.zero .links p { margin: 0 0 14px; }
+.zero .links a { font-weight: 500; color: var(--ink); }
+.zero .links .lnote { display: block; color: var(--ink-2); font-size: 14px; }
+.rail .zerolink.on { color: var(--ink); background: var(--rule); border-radius: 6px; }
+/* Floorplan stepper (js/floorplan.js): the lit-up parts over the slide's
+   picture, and the clock stepper under the slide bar */
+.fp { width: 100%; max-width: 620px; color: var(--soft); font-family: var(--font-prose); font-size: 15px; line-height: 1.5; }
+.fp[hidden] { display: none; }
+.fp p { margin: 0 0 0.6em; }
+.fp-controls { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.fp-controls button { width: 34px; height: 34px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--text); font-size: 12px; cursor: pointer; }
+.fp-controls button:hover, .fp-controls button:focus-visible { border-color: var(--text); }
+.fp-cycle { margin-left: auto; min-width: 9.5em; text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fp-now { color: var(--text); }
+.fp-ins { font-size: 14px; }
+.fp-block { color: var(--muted); font-size: 13px; }
+.fp-tally { margin: 0 0 2px !important; color: var(--text); font-family: var(--font-body); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fp-split { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.fp .fp-strip { position: static; display: block; width: 100%; height: 30px; margin: 10px 0 6px; cursor: pointer; touch-action: none; }
+.fp-strip:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+.fp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; }
+.fp-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.fp-stage { color: var(--text); font-size: 16px; min-height: 3em; }
+.slide-text p { margin: 0 0 1.1em; }
+.slide-text p:last-child { margin-bottom: 0; }
+.slide-text strong { color: var(--text); font-weight: 600; }
+
+
+/* Floorplan comparison (js/fpcompare.js): under the block picture, where the cycles go, one bar per design */
+.fpc-intro { margin: 0 0 8px !important; font-size: 16px; font-weight: 600; color: var(--text); }
+.fpc-key { list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; color: var(--muted); }
+.fpc-key li { margin: 2px 0; }
+.fpc-key b { color: var(--text); font-weight: 600; }
+.fpc-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.fpc-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 14px 0 0 !important; }
+.fpc-name { color: var(--text); font-weight: 600; }
+.fpc-tally { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fpc-bar { display: flex; gap: 2px; height: 18px; margin: 4px 0 2px; }
+.fpc-bar span { display: flex; align-items: center; justify-content: center; overflow: hidden; height: 100%;
+  color: #111; font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+.fpc-bar span:first-child { border-radius: 4px 0 0 4px; }
+.fpc-bar span:last-child { border-radius: 0 4px 4px 0; }
+.fpc-split { margin: 0 !important; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fpc-cut { margin: 2px 0 0 !important; font-size: 14px; color: var(--soft); }
+.fpc-axis { position: relative; height: 22px; margin: 10px 0 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fpc-axis span { position: absolute; top: 4px; transform: translateX(-50%); }
+.fpc-axis span:first-child { transform: none; }
+.fpc-axis em { position: absolute; right: 0; top: 4px; font-style: normal; }
+.fpc-end { margin-top: 12px !important; font-size: 15px; color: var(--text); }
+.fpc-run { color: var(--muted); font-size: 14px; }
+.fpc-replay { padding: 4px 14px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.fpc-replay:hover, .fpc-replay:focus-visible { border-color: var(--text); }
+.zero .progs { border-top: 1px solid var(--rule); padding-top: 20px; margin-top: 24px; }
+.zero .progs > p { color: var(--ink-2); max-width: 72ch; }
+.zero table.vs2 { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0 20px; }
+.zero table.vs2 th, .zero table.vs2 td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.zero table.vs2 th { font: 12px var(--mono); color: var(--ink-3); font-weight: 400; }
+.zero .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 20px; }
+.zero .prog { margin: 0; }
+.zero .prog .vis { height: 150px; display: flex; align-items: center; }
+.zero .prog .nope { font-size: 14px; color: var(--ink-3); border: 1px dashed var(--rule-2); border-radius: 8px; padding: 16px; margin: 0; }
+.zero .prog figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; line-height: 1.45; }
+.zero .prog figcaption b { font-weight: 500; font-size: 15px; }
+.zero .prog .d { color: var(--ink); }
+.zero .prog .m, .zero .prog .gpu, .zero .prog .cpu { color: var(--ink-2); font-size: 13px; }
+.zero .prog .cpu { border-left: 2px solid var(--rule-2); padding-left: 8px; }
+/* slides and gallery sized to the screen */
+.zero .stage { text-align: center; }
+.zero .stage .media { display: inline-block; width: auto; max-width: 100%; max-height: calc(100vh - 220px); object-fit: contain; vertical-align: top; }
+.zero .gsteps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
+.zero .gsteps button { font: 13px var(--sans, Inter, sans-serif); border: 1px solid var(--rule-2); background: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
+.zero .gsteps button.on { border-color: var(--ink); color: var(--ink); }
+.zero .gcap { font-size: 16px; margin: 0 0 12px; color: var(--ink-2); max-width: 72ch; }
+.zero .gcap b { color: var(--ink); font-weight: 500; }
+.zero .gview { display: block; text-align: center; }
+.zero .gview img { display: inline-block; max-width: 100%; max-height: calc(100vh - 260px); width: auto; height: auto; border-radius: 12px; border: 1px solid var(--rule); }
+.zero .gallery .slidebar { margin-top: 10px; }
+/* gallery: click the step bars inside the diagram */
+.zero .gview { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; }
+.zero .gview img { display: block; }
+.zero .ghot { position: absolute; inset: 0; pointer-events: none; }
+.zero .ghot button { position: absolute; pointer-events: auto; background: none; border: 1px solid transparent; border-radius: 4px; padding: 0; cursor: pointer; }
+.zero .ghot button:hover { border-color: var(--ink-3); background: rgba(0,0,0,.03); }
+.zero .ghot button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.zero .gallery > .n { text-align: center; margin-top: 8px; }
+/* one frame for every diagram: same width whichever step is shown */
+.zero .gview { width: min(100%, calc((100vh - 260px) * 2400 / 1636)); aspect-ratio: 2400 / 1636; }
+.zero .gview img { width: 100%; height: auto; max-height: none; }

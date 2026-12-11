@@ -6,3 +6,6 @@ __pycache__/
 course/sim_build/
 course/results.xml
 programs/web/dist/
+
+# the read-only copy for GitHub Pages (playground/export_static.py)
+playground/static/
